@@ -1,0 +1,13 @@
+.git
+.gradle
+build
+node_modules
+*.zip
+.env
+.env.*
+!/.env.production.example
+*.local
+*.log
+data
+/ai-service
+/tests

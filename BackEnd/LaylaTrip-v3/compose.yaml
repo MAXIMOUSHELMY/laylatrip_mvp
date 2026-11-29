@@ -1,0 +1,46 @@
+# Local staging only. Put HTTPS and rate limiting at a trusted reverse proxy in production.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: laylatrip
+      POSTGRES_USER: laylatrip
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a strong DB_PASSWORD in your private environment}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U laylatrip -d laylatrip"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  api:
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      DB_URL: jdbc:postgresql://db:5432/laylatrip
+      DB_USER: laylatrip
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Generate a fresh base64 32-byte JWT secret}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?Set your HTTPS frontend origin}
+      DUFFEL_ACCESS_TOKEN: ${DUFFEL_ACCESS_TOKEN:-}
+      LAYLA_ADMIN_EMAIL: ${LAYLA_ADMIN_EMAIL:-}
+      LAYLA_PUBLIC_URL: ${LAYLA_PUBLIC_URL:-}
+      LAYLA_MAIL_FROM: ${LAYLA_MAIL_FROM:-}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: 'true'
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: 'true'
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: 'true'
+      LAYLA_OTP_ENABLED: 'true'
+      LAYLA_OLLAMA_URL: ${LAYLA_OLLAMA_URL:-http://127.0.0.1:11434}
+      LAYLA_OLLAMA_MODEL: ${LAYLA_OLLAMA_MODEL:-}
+    ports:
+      - '127.0.0.1:8080:8080'
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  pgdata:

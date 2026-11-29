@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: laylatrip-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/laylatrip}
+    username: ${DB_USER:laylatrip}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+server:
+  error:
+    include-message: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+app:
+  admin:
+    email: ${LAYLA_ADMIN_EMAIL:}
+  jwt:
+    secret-base64: ${JWT_SECRET_BASE64}
+    issuer: laylatrip-api
+    ttl-minutes: 60
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  ai:
+    service-url: ${AI_SERVICE_URL:}
+    service-token: ${AI_SERVICE_TOKEN:}
+  demo:
+    enabled: false
+
+  providers:
+    duffel:
+      access-token: ${DUFFEL_ACCESS_TOKEN:}
