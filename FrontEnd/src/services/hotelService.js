@@ -1,56 +1,71 @@
 import apiClient from './api';
 import { ENDPOINTS } from './endpoints';
 
+const CITY_COUNTRY_CODES = {
+  dubai: 'AE',
+  'abu dhabi': 'AE',
+  riyadh: 'SA',
+  jeddah: 'SA',
+  dammam: 'SA',
+  makkah: 'SA',
+  madinah: 'SA',
+  cairo: 'EG',
+  hurghada: 'EG',
+  'sharm el sheikh': 'EG',
+  doha: 'QA',
+  kuwait: 'KW',
+  'kuwait city': 'KW',
+  manama: 'BH',
+  muscat: 'OM',
+  istanbul: 'TR',
+  london: 'GB',
+  paris: 'FR',
+  barcelona: 'ES',
+  madrid: 'ES',
+  amman: 'JO',
+};
+
+function resolveCountryCode(city = '') {
+  const normalized = city.trim().toLowerCase();
+  return CITY_COUNTRY_CODES[normalized] || 'AE';
+}
+
 /**
  * HotelService
- * Handles hotel search, offer retrieval, and pre-booking price/availability revalidation
- * aligned with the backend HOTELS, HOTEL_OFFERS, and CITIES schema.
+ * Aligned with POST /api/hotels/search, /api/hotels/prebook, /api/hotels/bookings.
  */
 export const hotelService = {
-  /**
-   * Search available hotels and offers.
-   * Maps to backend query params derived from CITIES + HOTEL_OFFERS.
-   *
-   * @param {Object} params
-   * @param {string} params.city - City name or ID (e.g. "Dubai")
-   * @param {string} params.checkIn - ISO date YYYY-MM-DD
-   * @param {string} params.checkOut - ISO date YYYY-MM-DD
-   * @param {number} params.roomsCount - Number of rooms
-   * @param {number} params.guestsCount - Total guests (adults + children)
-   * @param {boolean} [params.freeCancellationOnly] - Filter offers with free cancellation policy
-   * @param {number} [params.minRating] - Minimum hotel star/review rating
-   * @param {string} [params.propertyType] - Optional UI filter: all | resorts | apartments
-   * @param {boolean} [params.breakfastIncluded] - Optional UI filter
-   * @param {string} [params.currency] - Display currency code (e.g. "SAR")
-   */
   searchHotels(params) {
-    return apiClient.get(ENDPOINTS.HOTELS.SEARCH, { params });
+    const adults = Math.max(1, Number(params.guestsCount || params.adultsCount || 2));
+    return apiClient.post(ENDPOINTS.HOTELS.SEARCH, {
+      city: params.city || 'Dubai',
+      countryCode: params.countryCode || resolveCountryCode(params.city),
+      checkIn: params.checkIn,
+      checkOut: params.checkOut,
+      currency: params.currency || 'SAR',
+      guestNationality: params.guestNationality || 'SA',
+      limit: params.limit || 20,
+      occupancies: Array.from({ length: Math.max(1, Number(params.roomsCount || 1)) }, () => ({
+        adults,
+        children: [],
+      })),
+    });
   },
 
-  /**
-   * Fetch hotel details and current offers for a specific hotel.
-   * @param {number|string} hotelId
-   */
-  getHotelOffers(hotelId, params = {}) {
-    return apiClient.get(ENDPOINTS.HOTELS.OFFERS(hotelId), { params });
-  },
-
-  /**
-   * Revalidate offer price and availability before creating a PENDING booking.
-   * Matches Step 5 of the backend Booking Flow ("Revalidate Price & Availability").
-   *
-   * @param {{ offerId: number|string, providerOfferReference?: string }} payload
-   */
   revalidateOffer(payload) {
-    return apiClient.post(ENDPOINTS.HOTELS.REVALIDATE, payload);
+    return apiClient.post(ENDPOINTS.HOTELS.PREBOOK, {
+      offerReference: payload.providerOfferReference || payload.offerId,
+    });
   },
 
-  /**
-   * Search cities for destination autocomplete (CITIES table).
-   * @param {string} query
-   */
-  searchCities(query) {
-    return apiClient.get(ENDPOINTS.CITIES.SEARCH, { params: { q: query } });
+  priceHotelBooking(prebookSessionId) {
+    return apiClient.post(ENDPOINTS.HOTELS.PRICE, { prebookSessionId });
+  },
+
+  createHotelBooking(payload, idempotencyKey) {
+    return apiClient.post(ENDPOINTS.HOTELS.BOOK, payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   },
 };
 

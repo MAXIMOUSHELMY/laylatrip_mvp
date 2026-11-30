@@ -8,17 +8,41 @@ export const GCC_CODES = [
   { flag: "🇧🇭", code: "+973", country: "BH" },
 ];
 
-/** Currency options for selectors */
+/** Currency options for selectors (Middle East, India & Global) */
 export const CURRENCIES = [
+  // Middle East & North Africa
   { code: 'SAR', flag: '🇸🇦', label: 'Saudi Riyal' },
   { code: 'AED', flag: '🇦🇪', label: 'UAE Dirham' },
   { code: 'QAR', flag: '🇶🇦', label: 'Qatari Riyal' },
   { code: 'KWD', flag: '🇰🇼', label: 'Kuwaiti Dinar' },
   { code: 'BHD', flag: '🇧🇭', label: 'Bahraini Dinar' },
   { code: 'OMR', flag: '🇴🇲', label: 'Omani Rial' },
+  { code: 'EGP', flag: '🇪🇬', label: 'Egyptian Pound' },
+  { code: 'JOD', flag: '🇯🇴', label: 'Jordanian Dinar' },
+  { code: 'TRY', flag: '🇹🇷', label: 'Turkish Lira' },
+  { code: 'MAD', flag: '🇲🇦', label: 'Moroccan Dirham' },
+  { code: 'TND', flag: '🇹🇳', label: 'Tunisian Dinar' },
+  { code: 'IQD', flag: '🇮🇶', label: 'Iraqi Dinar' },
+  { code: 'LBP', flag: '🇱🇧', label: 'Lebanese Pound' },
+  // India
+  { code: 'INR', flag: '🇮🇳', label: 'Indian Rupee' },
+  // Global
   { code: 'USD', flag: '🇺🇸', label: 'US Dollar' },
   { code: 'EUR', flag: '🇪🇺', label: 'Euro' },
   { code: 'GBP', flag: '🇬🇧', label: 'British Pound' },
+  { code: 'CHF', flag: '🇨🇭', label: 'Swiss Franc' },
+  { code: 'CAD', flag: '🇨🇦', label: 'Canadian Dollar' },
+  { code: 'AUD', flag: '🇦🇺', label: 'Australian Dollar' },
+  { code: 'JPY', flag: '🇯🇵', label: 'Japanese Yen' },
+  { code: 'CNY', flag: '🇨🇳', label: 'Chinese Yuan' },
+  { code: 'SGD', flag: '🇸🇬', label: 'Singapore Dollar' },
+  { code: 'MYR', flag: '🇲🇾', label: 'Malaysian Ringgit' },
+  { code: 'IDR', flag: '🇮🇩', label: 'Indonesian Rupiah' },
+  { code: 'THB', flag: '🇹🇭', label: 'Thai Baht' },
+  { code: 'KRW', flag: '🇰🇷', label: 'South Korean Won' },
+  { code: 'PKR', flag: '🇵🇰', label: 'Pakistani Rupee' },
+  { code: 'BRL', flag: '🇧🇷', label: 'Brazilian Real' },
+  { code: 'ZAR', flag: '🇿🇦', label: 'South African Rand' },
 ];
 
 /** Navigation links for the main header */

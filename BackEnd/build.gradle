@@ -1,0 +1,72 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.0.10'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'LaylaTrip'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.flywaydb:flyway-database-postgresql'
+	implementation 'org.eclipse.angus:jakarta.mail:2.0.5'
+	runtimeOnly 'org.postgresql:postgresql'
+	developmentOnly 'org.webjars:swagger-ui:5.36.0'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('processResources') {
+    from('frontend-handover/openapi.json') {
+        into 'handover'
+    }
+}
+
+tasks.register('runtimeSbom') {
+    def output = layout.buildDirectory.file('reports/sbom/runtime.cdx.json')
+    outputs.file(output)
+    inputs.files(configurations.runtimeClasspath)
+    doLast {
+        def components = configurations.runtimeClasspath.resolvedConfiguration.resolvedArtifacts
+            .findAll { it.moduleVersion.id.group && it.moduleVersion.id.version }
+            .collect { artifact ->
+                def coordinate = artifact.moduleVersion.id
+                def purl = "pkg:maven/${coordinate.group}/${coordinate.name}@${coordinate.version}"
+                def digest = java.security.MessageDigest.getInstance('SHA-256').digest(artifact.file.bytes)
+                [type: 'library', group: coordinate.group, name: coordinate.name, version: coordinate.version,
+                 purl: purl, hashes: [[alg: 'SHA-256', content: digest.encodeHex().toString()]]]
+            }.unique { it.purl }.sort { it.purl }
+        def json = groovy.json.JsonOutput.toJson([bomFormat: 'CycloneDX', specVersion: '1.5', version: 1,
+            metadata: [component: [type: 'application', name: 'LaylaTrip', version: project.version.toString()]],
+            components: components])
+        def destination = output.get().asFile
+        destination.parentFile.mkdirs()
+        destination.text = groovy.json.JsonOutput.prettyPrint(json)
+    }
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+	inputs.property('loadConcurrency', providers.environmentVariable('LAYLATRIP_LOAD_CONCURRENCY').orElse(''))
+	inputs.property('postgresIntegrationEnabled', providers.environmentVariable('LAYLATRIP_RUN_POSTGRES_TESTS').orElse('false'))
+}

@@ -1,10 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
-import apiClient from '../../services/api';
-import { ENDPOINTS } from '../../services/endpoints';
 
 const FALLBACK_PACKAGES = [
   {
@@ -51,25 +49,7 @@ const FALLBACK_PACKAGES = [
 export default function PackagesPage() {
   const { i18n } = useTranslation();
   const isAr = (i18n.language || 'en').startsWith('ar');
-  const [packages, setPackages] = useState(FALLBACK_PACKAGES);
-
-  useEffect(() => {
-    apiClient
-      .get(ENDPOINTS.DISCOVERY.PACKAGES)
-      .then((res) => {
-        if (Array.isArray(res) && res.length > 0) {
-          setPackages(
-            res.map((item) => ({
-              ...item,
-              image:
-                FALLBACK_PACKAGES.find((f) => f.id === item.id)?.image ||
-                FALLBACK_PACKAGES[0].image,
-            }))
-          );
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const [packages] = useState(FALLBACK_PACKAGES);
 
   return (
     <div className="min-h-screen bg-surface text-on-surface flex flex-col">

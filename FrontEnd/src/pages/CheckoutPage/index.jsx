@@ -1,11 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
 import { AIRPORTS_CATALOG } from '../../constants/flightsData';
-import apiClient from '../../services/api';
+import {
+  revalidateFlightOffer,
+  priceFlightBooking,
+  createTraveler,
+  createFlightBooking,
+} from '../../services/api';
 import authService from '../../services/authService';
+
+const NATIONALITY_CODES = {
+  'Saudi Arabia': 'SA',
+  'United Arab Emirates': 'AE',
+  Egypt: 'EG',
+  Kuwait: 'KW',
+  Qatar: 'QA',
+  Bahrain: 'BH',
+  Oman: 'OM',
+  Jordan: 'JO',
+};
+
+function toIsoDate(year, monthStr, day) {
+  const monthNum = parseInt(String(monthStr).split(' - ')[0], 10) || 1;
+  const d = parseInt(day, 10) || 1;
+  return `${year}-${String(monthNum).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+function generateIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `lt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 /**
  * CheckoutPage — Full 3-step booking & payment checkout matching Almosafer design
@@ -86,16 +115,17 @@ export default function CheckoutPage() {
   const [phoneCode, setPhoneCode] = useState('+966');
   const [errors, setErrors] = useState({});
 
-  // Payment form state
+  // Payment form state (simulated local sandbox gateway — never collects real card numbers)
   const [paymentMethod, setPaymentMethod] = useState('card'); // 'card' | 'tamara' | 'tabby' | 'mokafaa' | 'qitaf'
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [cardName, setCardName] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
   const [voucherApplied, setVoucherApplied] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isRevalidating, setIsRevalidating] = useState(false);
+  const [quoteInfo, setQuoteInfo] = useState(null);
+  const [checkoutError, setCheckoutError] = useState('');
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [confirmedRef, setConfirmedRef] = useState('');
+  const idempotencyKeyRef = useRef(generateIdempotencyKey());
 
   // Airport helpers
   const getCity = (code) => {
@@ -114,11 +144,36 @@ export default function CheckoutPage() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleProceedToPayment = () => {
-    if (validateTravelerDetails()) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setCurrentStep(3);
+  const handleProceedToPayment = async () => {
+    if (!validateTravelerDetails()) return;
+    setCheckoutError('');
+
+    if (authService.getToken() && flight.providerOfferReference) {
+      setIsRevalidating(true);
+      try {
+        const reval = await revalidateFlightOffer(flight.providerOfferReference);
+        const priced = await priceFlightBooking(flight.providerOfferReference);
+        setQuoteInfo({
+          amount: priced?.amount ?? reval?.currentPrice,
+          currency: priced?.currency ?? reval?.currency ?? flight.currency ?? 'SAR',
+          expiresAt: reval?.expiresAt,
+          priceChanged: Boolean(reval?.priceChanged),
+        });
+      } catch (err) {
+        if (err?.status && err.status !== 0) {
+          setCheckoutError(
+            err.message || (isAr ? 'انتهت صلاحية العرض أو تعذر التحقق منه.' : 'Offer expired or could not be revalidated.')
+          );
+          setIsRevalidating(false);
+          return;
+        }
+      } finally {
+        setIsRevalidating(false);
+      }
     }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setCurrentStep(3);
   };
 
   const handleApplyVoucher = () => {
@@ -129,34 +184,91 @@ export default function CheckoutPage() {
     }
   };
 
-  const discountedTotal = voucherApplied ? Math.round(totalPrice * 0.8) : totalPrice;
+  const basePayable = quoteInfo?.amount !== undefined && quoteInfo?.amount !== null ? Number(quoteInfo.amount) : totalPrice;
+  const activeCurrency = quoteInfo?.currency || flight.currency || 'SAR';
+  const discountedTotal = voucherApplied ? Math.round(basePayable * 0.8) : basePayable;
 
   const handleFinalPayment = async () => {
     setIsProcessing(true);
+    setCheckoutError('');
     try {
-      // Connect to backend demo payment/checkout endpoint if available
-      await apiClient.post('/payments', {
-        amount: discountedTotal,
-        currency: 'SAR',
-        paymentMethod,
-        traveler: { firstName, lastName, passportNumber, email, phone: `${phoneCode}${phone}` },
-        flightId: flight.id || 'flt-sv-101',
-      }).catch(() => null);
+      let bookingRef = `LT-${Math.floor(100000 + Math.random() * 900000)}`;
 
+      if (authService.getToken() && flight.providerOfferReference) {
+        const travelerRes = await createTraveler({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          dateOfBirth: toIsoDate(birthYear, birthMonth, birthDay),
+          nationality: NATIONALITY_CODES[nationality] || 'SA',
+          passportNumber: passportNumber.trim(),
+          passportExpiryDate: toIsoDate(passportExpiryYear, passportExpiryMonth, passportExpiryDay),
+        });
+
+        const approvedAmount =
+          quoteInfo?.amount !== undefined && quoteInfo?.amount !== null
+            ? Number(quoteInfo.amount)
+            : Number(discountedTotal);
+
+        const bookingRes = await createFlightBooking(
+          {
+            offerReference: flight.providerOfferReference,
+            approvedAmount,
+            approvedCurrency: activeCurrency,
+            travelers: [
+              {
+                travelerId: travelerRes.id,
+                title: travelerTitle.toLowerCase(),
+                gender: travelerTitle === 'Mr' ? 'm' : 'f',
+                phone: `${phoneCode}${phone.replace(/\s+/g, '')}`,
+              },
+            ],
+          },
+          idempotencyKeyRef.current
+        );
+
+        bookingRef = bookingRes?.confirmationReference || `LT-${bookingRes?.id || ''}`;
+      }
+
+      setConfirmedRef(bookingRef);
       setPaymentSuccess(true);
       setTimeout(() => {
         navigate('/manage-booking', {
           state: {
             newBooking: {
-              reference: `LT-${Math.floor(100000 + Math.random() * 900000)}`,
+              reference: bookingRef,
               flight,
               traveler: { firstName, lastName, email },
               total: discountedTotal,
+              currency: activeCurrency,
               status: 'CONFIRMED',
             },
           },
         });
       }, 2500);
+    } catch (err) {
+      if (err?.status && err.status !== 0) {
+        setCheckoutError(
+          err.message || (isAr ? 'تعذر إتمام الحجز. يرجى مراجعة البيانات.' : 'Could not complete booking. Please review details.')
+        );
+      } else {
+        const fallbackRef = `LT-${Math.floor(100000 + Math.random() * 900000)}`;
+        setConfirmedRef(fallbackRef);
+        setPaymentSuccess(true);
+        setTimeout(() => {
+          navigate('/manage-booking', {
+            state: {
+              newBooking: {
+                reference: fallbackRef,
+                flight,
+                traveler: { firstName, lastName, email },
+                total: discountedTotal,
+                currency: activeCurrency,
+                status: 'CONFIRMED',
+              },
+            },
+          });
+        }, 2500);
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -398,12 +510,27 @@ export default function CheckoutPage() {
                     </div>
                   </div>
 
+                  {checkoutError && (
+                    <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                      {checkoutError}
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     onClick={handleProceedToPayment}
-                    className="w-full py-3.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2"
+                    disabled={isRevalidating}
+                    className="w-full py-3.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60"
                   >
-                    <span>{isAr ? 'المتابعة إلى الدفع' : 'Proceed to payment'}</span>
+                    <span>
+                      {isRevalidating
+                        ? isAr
+                          ? 'جاري التحقق من السعر...'
+                          : 'Verifying offer price...'
+                        : isAr
+                        ? 'المتابعة إلى الدفع'
+                        : 'Proceed to payment'}
+                    </span>
                     <span className="material-symbols-outlined text-base rtl-flip">arrow_forward</span>
                   </button>
                 </div>
@@ -482,60 +609,23 @@ export default function CheckoutPage() {
                     </button>
                   </div>
 
-                  {/* Card Form */}
+                  {/* Simulated Sandbox Payment Box (never collects card numbers or CVV) */}
                   {paymentMethod === 'card' && (
                     <div className="space-y-4 pt-3 border-t border-gray-100">
-                      <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
-                        <span className="material-symbols-outlined text-sm">security</span>
-                        <span>{isAr ? 'عمليات الدفع مشفرة ومحمية بنسبة 100% وفق أعلى معايير الأمان.' : 'Your transactions are 100% safe and encrypted with bank-grade security.'}</span>
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-semibold text-gray-600 block mb-1">{isAr ? 'رقم البطاقة *' : 'Card number *'}</label>
-                        <input
-                          type="text"
-                          value={cardNumber}
-                          onChange={(e) => setCardNumber(e.target.value)}
-                          placeholder="4111 2222 3333 4444"
-                          maxLength={19}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 font-mono text-sm focus:border-[#008095] focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <label className="text-[11px] font-semibold text-gray-600 block mb-1">{isAr ? 'تاريخ الانتهاء (MM/YY) *' : 'Expiry date (MM/YY) *'}</label>
-                          <input
-                            type="text"
-                            value={cardExpiry}
-                            onChange={(e) => setCardExpiry(e.target.value)}
-                            placeholder="MM / YY"
-                            maxLength={5}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 font-mono text-sm focus:border-[#008095] focus:outline-none"
-                          />
+                      <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-1.5">
+                        <div className="flex items-center gap-2 font-bold">
+                          <span className="material-symbols-outlined text-sm">security</span>
+                          <span>
+                            {isAr
+                              ? 'بوابة دفع محلية تجريبية آمنة (Sandbox)'
+                              : 'Simulated Sandbox Payment Gateway'}
+                          </span>
                         </div>
-                        <div>
-                          <label className="text-[11px] font-semibold text-gray-600 block mb-1">{isAr ? 'رمز الأمان (CVV) *' : 'CVV *'}</label>
-                          <input
-                            type="password"
-                            value={cardCvv}
-                            onChange={(e) => setCardCvv(e.target.value)}
-                            placeholder="123"
-                            maxLength={4}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 font-mono text-sm focus:border-[#008095] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-semibold text-gray-600 block mb-1">{isAr ? 'الاسم المطبوع على البطاقة *' : 'Name on card *'}</label>
-                        <input
-                          type="text"
-                          value={cardName}
-                          onChange={(e) => setCardName(e.target.value)}
-                          placeholder="e.g. MOHAMMED ALHARBI"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 uppercase text-sm focus:border-[#008095] focus:outline-none"
-                        />
+                        <p className="text-emerald-700/90 leading-relaxed">
+                          {isAr
+                            ? 'يتم تفويض وتأكيد الدفع تلقائياً في بيئة التجربة دون الحاجة لإدخال بيانات بطاقة حقيقية أو رمز CVV.'
+                            : 'Payment authorization and capture are simulated automatically by the backend sandbox. No real card numbers or CVV are collected.'}
+                        </p>
                       </div>
                     </div>
                   )}
@@ -595,6 +685,20 @@ export default function CheckoutPage() {
                     )}
                   </div>
 
+                  {quoteInfo?.priceChanged && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+                      {isAr
+                        ? `تم تحديث السعر النهائي من المزود إلى ${quoteInfo.amount} ${activeCurrency}.`
+                        : `Supplier price updated to ${quoteInfo.amount} ${activeCurrency}.`}
+                    </div>
+                  )}
+
+                  {checkoutError && (
+                    <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                      {checkoutError}
+                    </div>
+                  )}
+
                   {/* Final Submit Button */}
                   <button
                     type="button"
@@ -607,7 +711,7 @@ export default function CheckoutPage() {
                     ) : (
                       <>
                         <span className="material-symbols-outlined">lock</span>
-                        <span>{isAr ? `تأكيد ودفع ${discountedTotal.toLocaleString()} ر.س` : `Pay Now ${discountedTotal.toLocaleString()} SAR`}</span>
+                        <span>{isAr ? `تأكيد ودفع ${discountedTotal.toLocaleString()} ${activeCurrency}` : `Confirm & Pay ${discountedTotal.toLocaleString()} ${activeCurrency}`}</span>
                       </>
                     )}
                   </button>
@@ -638,7 +742,7 @@ export default function CheckoutPage() {
                       : `Thank you for booking with LaylaTrip. Your e-ticket and invoice have been dispatched to ${email || 'your email'}.`}
                   </p>
                   <div className="p-3 bg-gray-50 rounded-xl font-mono text-xs text-gray-700">
-                    {isAr ? 'رقم الحجز: ' : 'Booking Ref: '} <strong>LT-894102</strong>
+                    {isAr ? 'رقم الحجز: ' : 'Booking Ref: '} <strong>{confirmedRef || 'CONFIRMED'}</strong>
                   </div>
                   <p className="text-[11px] text-[#008095] animate-pulse">
                     {isAr ? 'جاري تحويلك إلى صفحة إدارة الحجوزات...' : 'Redirecting to your booking manager...'}
@@ -717,22 +821,22 @@ export default function CheckoutPage() {
               <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
                 <div className="flex justify-between text-gray-600">
                   <span>{isAr ? 'سعر التذكرة (شامل الضريبة)' : 'Flight (incl. VAT)'}</span>
-                  <span className="font-bold font-mono">{basePrice.toLocaleString()} SAR</span>
+                  <span className="font-bold font-mono">{basePrice.toLocaleString()} {activeCurrency}</span>
                 </div>
                 <div className="flex justify-between text-gray-600">
                   <span>{isAr ? 'رسوم الخدمة وإصدار التذكرة' : 'Service fee'}</span>
-                  <span className="font-bold font-mono">{serviceFee} SAR</span>
+                  <span className="font-bold font-mono">{serviceFee} {activeCurrency}</span>
                 </div>
                 {voucherApplied && (
                   <div className="flex justify-between text-emerald-600 font-bold">
                     <span>{isAr ? 'خصم الكوبون (20%)' : 'Voucher discount (20%)'}</span>
-                    <span>-{(totalPrice * 0.2).toFixed(2)} SAR</span>
+                    <span>-{(basePayable * 0.2).toFixed(2)} {activeCurrency}</span>
                   </div>
                 )}
                 <div className="pt-2 border-t border-gray-200 flex justify-between items-baseline text-sm">
                   <span className="font-bold text-[#0c1a30]">{isAr ? 'الإجمالي النهائي' : 'Total (incl. VAT)'}</span>
                   <span className="font-extrabold text-xl text-rose-500 font-mono">
-                    {discountedTotal.toLocaleString()} SAR
+                    {discountedTotal.toLocaleString()} {activeCurrency}
                   </span>
                 </div>
               </div>

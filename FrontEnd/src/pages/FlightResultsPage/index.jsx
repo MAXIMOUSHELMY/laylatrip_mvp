@@ -81,47 +81,76 @@ export default function FlightResultsPage() {
     });
 
     try {
+      const cabinMap = {
+        Economy: 'ECONOMY',
+        'Premium Economy': 'PREMIUM_ECONOMY',
+        Business: 'BUSINESS',
+        'First Class': 'FIRST',
+      };
       const res = await searchFlights({
-        origin,
-        destination,
+        origin: origin.toUpperCase(),
+        destination: destination.toUpperCase(),
         departureDate,
         ...(tripType === 'round' && returnDate ? { returnDate } : {}),
         adults,
-        children,
-        cabin: cabinClass.toLowerCase().replace(' ', '_'),
-        directOnly: maxStops === 0,
+        ...(children > 0 ? { minorAges: Array(children).fill(8) } : {}),
+        cabinClass: cabinMap[cabinClass] || 'ECONOMY',
+        ...(maxStops === 0 ? { maxConnections: 0 } : {}),
       });
-      if (Array.isArray(res?.offers) && res.offers.length > 0) {
-        const mapped = res.offers.map((o, idx) => {
-          const s0 = o.slices?.[0];
-          const seg0 = s0?.segments?.[0];
+      const offers = Array.isArray(res) ? res : res?.offers || [];
+      if (offers.length > 0) {
+        const mapped = offers.map((o, idx) => {
+          const segs = Array.isArray(o.segments) ? o.segments : [];
+          const outSegs = segs.filter((s) => (s.sliceOrder ?? 0) === 0);
+          const retSegs = segs.filter((s) => s.sliceOrder === 1);
+          const firstOut = outSegs[0] || segs[0] || {};
+          const lastOut = outSegs[outSegs.length - 1] || firstOut;
+          const firstRet = retSegs[0];
+          const lastRet = retSegs[retSegs.length - 1] || firstRet;
+          const depT = (firstOut.departureAt || o.departureAt || '').slice(11, 16) || '09:00';
+          const arrT = (lastOut.arrivalAt || o.arrivalAt || '').slice(11, 16) || '12:00';
           return {
-            id: o.id || `live-${idx}`,
-            airlineCode: o.owner?.iata_code || 'LT',
-            airlineName: o.owner?.name || 'Airline Partner',
-            airlineNameAr: o.owner?.name || 'شركة طيران',
+            id: o.providerOfferReference || `live-${idx}`,
+            providerOfferReference: o.providerOfferReference,
+            expiresAt: o.expiresAt,
+            airlineCode: (firstOut.airlineName || 'LT').slice(0, 2).toUpperCase(),
+            airlineName: firstOut.airlineName || 'Airline Partner',
+            airlineNameAr: firstOut.airlineName || 'شركة طيران',
             airlineColor: '#005ab6',
-            flightNumber: seg0?.marketing_carrier_flight_number || 'LT 101',
-            origin,
-            destination,
+            flightNumber: firstOut.flightNumber || 'LT 101',
+            origin: o.origin || origin,
+            destination: o.destination || destination,
             departureDate,
             returnDate: tripType === 'round' ? returnDate : null,
             tripType,
-            cabin: cabinClass,
-            depHour: 9,
-            depTime24: seg0?.departing_at?.slice(11, 16) || '09:00',
-            arrTime24: seg0?.arriving_at?.slice(11, 16) || '12:00',
+            cabin: o.cabinClass || cabinClass,
+            depHour: Number(depT.split(':')[0]) || 9,
+            depTime24: depT,
+            arrTime24: arrT,
             arrDayOffset: 0,
             durationMins: 180,
-            stops: Math.max(0, (s0?.segments?.length || 1) - 1),
+            stops: o.stops ?? Math.max(0, outSegs.length - 1),
             checkedBaggage: true,
             cabinKg: 7,
             checkedKg: 23,
-            price: Math.round(Number(o.total_amount) || 950),
-            currency: o.total_currency || 'SAR',
+            price: Math.round(Number(o.totalPrice) || 950),
+            currency: o.currency || 'SAR',
             seatsLeft: 5,
             refundable: false,
             changeable: true,
+            returnLeg: firstRet
+              ? {
+                  origin: firstRet.origin || destination,
+                  destination: lastRet.destination || origin,
+                  airlineName: firstRet.airlineName,
+                  airlineNameAr: firstRet.airlineName,
+                  depTime24: (firstRet.departureAt || '').slice(11, 16) || '14:00',
+                  arrTime24: (lastRet.arrivalAt || '').slice(11, 16) || '17:00',
+                  arrDayOffset: 0,
+                  durationMins: 180,
+                  stops: Math.max(0, retSegs.length - 1),
+                }
+              : null,
             fareOptions: mockList[0].fareOptions,
           };
         });

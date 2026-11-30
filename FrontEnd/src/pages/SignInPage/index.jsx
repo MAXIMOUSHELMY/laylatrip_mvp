@@ -43,10 +43,11 @@ export default function SignInPage() {
         email: email.trim(),
         password,
       });
-      const token = res?.accessToken || res?.token;
+      const token = res?.token || res?.accessToken;
       if (token) {
-        authService.setToken(token);
-        localStorage.setItem('userEmail', email.trim());
+        authService.setToken(token, res?.refreshToken);
+        localStorage.setItem('userEmail', res?.email || email.trim());
+        if (res?.fullName) localStorage.setItem('userFullName', res.fullName);
       }
       setSuccessToast(true);
       setTimeout(() => {
@@ -76,7 +77,7 @@ export default function SignInPage() {
             {t('auth.backHome')}
           </Link>
           <span className="text-xs text-[#717785] bg-gray-100 px-3 py-1.5 rounded-full">
-            {i18n.language === 'ar' ? 'ر.س · العربية (الخليج)' : 'SAR · English (GCC)'}
+            {t('common.currencyLang')}
           </span>
         </div>
 

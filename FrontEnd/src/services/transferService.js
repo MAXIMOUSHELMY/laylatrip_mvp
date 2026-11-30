@@ -1,22 +1,19 @@
-import apiClient from './api';
-import { ENDPOINTS } from './endpoints';
-
 /**
  * TransferService
- * Handles private airport transfers, city-to-city rides, and quote verification
- * aligned with LaylaTrip backend /api/v1/transfers endpoints.
+ * Uses local curated catalog & routes since the current backend contract
+ * does not expose /api/transfers endpoints.
  */
 export const transferService = {
-  searchTransfers(params) {
-    return apiClient.get(ENDPOINTS.TRANSFERS.SEARCH, { params });
+  searchTransfers() {
+    return Promise.resolve(null);
   },
 
   getPopularRoutes() {
-    return apiClient.get(ENDPOINTS.TRANSFERS.POPULAR);
+    return Promise.resolve([]);
   },
 
-  quoteTransfer(payload) {
-    return apiClient.post(ENDPOINTS.TRANSFERS.QUOTE, payload);
+  quoteTransfer() {
+    return Promise.reject(new Error('LOCAL_CATALOG'));
   },
 };
 

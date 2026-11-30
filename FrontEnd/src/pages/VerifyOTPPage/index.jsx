@@ -18,7 +18,6 @@ export default function VerifyOTPPage() {
   const location = useLocation();
   const { t } = useTranslation();
   const email = location.state?.email || '';
-  const registrationData = location.state?.registrationData || null;
 
   /* ---- state ---- */
   const [otp, setOtp] = useState(Array(OTP_LENGTH).fill(''));
@@ -84,24 +83,7 @@ export default function VerifyOTPPage() {
     setLoading(true);
     setError('');
     try {
-      if (registrationData) {
-        await authService.register(registrationData, code);
-        const loginRes = await authService.signIn({
-          email: registrationData.email,
-          password: registrationData.password,
-        });
-        const token = loginRes?.accessToken || loginRes?.token;
-        if (token) {
-          authService.setToken(token);
-          localStorage.setItem('userEmail', registrationData.email);
-        }
-      } else {
-        const res = await authService.verifyOTP({ email, code, type: 'signin' });
-        const token = res?.accessToken || res?.token;
-        if (token) {
-          authService.setToken(token);
-        }
-      }
+      await authService.verifyOTP({ code });
       setSuccess(true);
       setTimeout(() => navigate('/'), 1200);
     } catch (err) {

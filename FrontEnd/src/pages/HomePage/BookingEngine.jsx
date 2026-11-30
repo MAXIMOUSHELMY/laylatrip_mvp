@@ -31,7 +31,9 @@ const formatDayName = (iso) => {
 export const BookingEngine = ({ onSearch }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const isAr = (i18n.language || 'en').startsWith('ar');
+  const lang = (i18n.language || 'en').split('-')[0].toLowerCase();
+  const isAr = lang === 'ar';
+  const isHi = lang === 'hi';
 
   const [activeTab, setActiveTab] = useState('flights');
 
@@ -308,7 +310,13 @@ export const BookingEngine = ({ onSearch }) => {
                         autoFocus
                         value={fromQuery}
                         onChange={(e) => setFromQuery(e.target.value)}
-                        placeholder={isAr ? 'ابحث بالمدينة، المطار أو الكود (RUH)...' : 'Search city, airport or IATA code...'}
+                        placeholder={
+                          isHi
+                            ? 'शहर, एयरपोर्ट या कोड खोजें (RUH)...'
+                            : isAr
+                            ? 'ابحث بالمدينة، المطار أو الكود (RUH)...'
+                            : 'Search city, airport or IATA code...'
+                        }
                         className="w-full px-3 py-2 text-xs rounded-xl bg-surface-container-low border border-outline-variant/30 focus:outline-none focus:border-primary"
                       />
                     </div>
@@ -389,7 +397,13 @@ export const BookingEngine = ({ onSearch }) => {
                         autoFocus
                         value={toQuery}
                         onChange={(e) => setToQuery(e.target.value)}
-                        placeholder={isAr ? 'ابحث بالمدينة، المطار أو الكود (DXB)...' : 'Search city, airport or IATA code...'}
+                        placeholder={
+                          isHi
+                            ? 'शहर, एयरपोर्ट या कोड खोजें (DXB)...'
+                            : isAr
+                            ? 'ابحث بالمدينة، المطار أو الكود (DXB)...'
+                            : 'Search city, airport or IATA code...'
+                        }
                         className="w-full px-3 py-2 text-xs rounded-xl bg-surface-container-low border border-outline-variant/30 focus:outline-none focus:border-primary"
                       />
                     </div>
@@ -454,7 +468,7 @@ export const BookingEngine = ({ onSearch }) => {
                   <div className="absolute left-0 right-0 sm:w-72 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-outline-variant/40 p-4 z-50 space-y-3">
                     <div>
                       <label className="text-[11px] font-bold text-on-surface-variant block mb-1">
-                        {isAr ? 'تاريخ المغادرة' : 'Departure Date'}
+                        {isHi ? 'प्रस्थान तिथि' : isAr ? 'تاريخ المغادرة' : 'Departure Date'}
                       </label>
                       <input
                         type="date"
@@ -469,7 +483,7 @@ export const BookingEngine = ({ onSearch }) => {
                     {tripType !== 'oneway' && (
                       <div>
                         <label className="text-[11px] font-bold text-on-surface-variant block mb-1">
-                          {isAr ? 'تاريخ العودة' : 'Return Date'}
+                          {isHi ? 'वापसी तिथि' : isAr ? 'تاريخ العودة' : 'Return Date'}
                         </label>
                         <input
                           type="date"
@@ -485,7 +499,7 @@ export const BookingEngine = ({ onSearch }) => {
                       onClick={() => setShowFlightDates(false)}
                       className="w-full py-2 rounded-xl bg-primary text-white text-xs font-bold"
                     >
-                      {isAr ? 'تأكيد التواريخ' : 'Done'}
+                      {isHi ? 'तिथियाँ चुनें' : isAr ? 'تأكيد التواريخ' : 'Done'}
                     </button>
                   </div>
                 )}
@@ -520,7 +534,7 @@ export const BookingEngine = ({ onSearch }) => {
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="text-sm font-bold text-on-surface block">{t('booking.adults')}</span>
-                        <span className="text-[11px] text-on-surface-variant">{isAr ? '12+ سنة' : 'Age 12+'}</span>
+                        <span className="text-[11px] text-on-surface-variant">{isHi ? '12+ वर्ष' : isAr ? '12+ سنة' : 'Age 12+'}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <button
@@ -543,7 +557,7 @@ export const BookingEngine = ({ onSearch }) => {
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="text-sm font-bold text-on-surface block">{t('booking.children')}</span>
-                        <span className="text-[11px] text-on-surface-variant">{isAr ? '2-11 سنة' : 'Age 2–11'}</span>
+                        <span className="text-[11px] text-on-surface-variant">{isHi ? '2–11 वर्ष' : isAr ? '2-11 سنة' : 'Age 2–11'}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <button
@@ -565,8 +579,8 @@ export const BookingEngine = ({ onSearch }) => {
                     </div>
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-sm font-bold text-on-surface block">{isAr ? 'رضّع' : 'Infants'}</span>
-                        <span className="text-[11px] text-on-surface-variant">{isAr ? 'أقل من سنتين' : 'Under 2'}</span>
+                        <span className="text-sm font-bold text-on-surface block">{isHi ? 'शिशु' : isAr ? 'رضّع' : 'Infants'}</span>
+                        <span className="text-[11px] text-on-surface-variant">{isHi ? '2 वर्ष से कम' : isAr ? 'أقل من سنتين' : 'Under 2'}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <button
@@ -591,7 +605,7 @@ export const BookingEngine = ({ onSearch }) => {
                       onClick={() => setShowFlightGuests(false)}
                       className="w-full py-2 rounded-xl bg-primary text-white text-xs font-bold"
                     >
-                      {isAr ? 'تم' : 'Done'}
+                      {isHi ? 'पूर्ण' : isAr ? 'تم' : 'Done'}
                     </button>
                   </div>
                 )}

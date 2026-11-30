@@ -3,19 +3,21 @@ import { ENDPOINTS } from './endpoints';
 
 /**
  * Centralized Axios instance for LaylaTrip API.
- * Uses environment variable REACT_APP_API_URL or defaults to localhost:8080/api/v1.
+ * Uses environment variable REACT_APP_API_URL or defaults to http://localhost:8080/api.
  */
-const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080/api/v1';
+const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080/api';
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 20000,
 });
 
-// Request interceptor: attach bearer token if available in storage
+let refreshPromise = null;
+
+// Request interceptor: attach bearer token if available
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('authToken');
@@ -27,20 +29,59 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor: unify error structure
+// Response interceptor: handle single-flight 401 refresh and unify error envelope
 apiClient.interceptors.response.use(
   (response) => response.data,
-  (error) => {
+  async (error) => {
+    const originalRequest = error.config;
+    const status = error.response?.status;
+
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes('/auth/login') &&
+      !originalRequest.url?.includes('/auth/refresh')
+    ) {
+      const refreshToken = localStorage.getItem('refreshToken');
+      if (refreshToken) {
+        originalRequest._retry = true;
+        try {
+          if (!refreshPromise) {
+            refreshPromise = axios
+              .post(`${BASE_URL}${ENDPOINTS.AUTH.REFRESH}`, { refreshToken })
+              .then((res) => res.data)
+              .finally(() => {
+                refreshPromise = null;
+              });
+          }
+          const refreshed = await refreshPromise;
+          if (refreshed?.token) {
+            localStorage.setItem('authToken', refreshed.token);
+            if (refreshed.refreshToken) {
+              localStorage.setItem('refreshToken', refreshed.refreshToken);
+            }
+            originalRequest.headers.Authorization = `Bearer ${refreshed.token}`;
+            return apiClient(originalRequest);
+          }
+        } catch {
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('refreshToken');
+        }
+      }
+    }
+
     if (error.response) {
-      // Server returned a response outside 2xx
       const formattedError = {
         status: error.response.status,
+        code: error.response.data?.code,
+        issues: error.response.data?.issues || [],
         message: error.response.data?.message || 'Something went wrong',
         data: error.response.data,
       };
       return Promise.reject(formattedError);
     }
-    // Network or other client-side error
+
     return Promise.reject({
       status: 0,
       message: 'Network error. Please check your connection.',
@@ -51,22 +92,46 @@ apiClient.interceptors.response.use(
 // ==================== AUTH APIs ====================
 export const signIn = (credentials) => apiClient.post(ENDPOINTS.AUTH.SIGNIN, credentials);
 export const register = (userData) => apiClient.post(ENDPOINTS.AUTH.REGISTER, userData);
-export const verifyOTP = (otpData) => apiClient.post(ENDPOINTS.AUTH.VERIFY_OTP, otpData);
-export const resendOTP = (data) => apiClient.post(ENDPOINTS.AUTH.RESEND_OTP, data);
-export const socialLogin = (data) => apiClient.post(ENDPOINTS.AUTH.SOCIAL, data);
+export const verifyOTP = (otpData) => apiClient.post(ENDPOINTS.AUTH.VERIFY_CONFIRM, { code: otpData.code });
+export const resendOTP = () => apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST);
 
 // ==================== FLIGHTS APIs ====================
-export const searchFlights = (params) => apiClient.get(ENDPOINTS.FLIGHTS.SEARCH, { params });
-export const getTrendingRoutes = () => apiClient.get(ENDPOINTS.FLIGHTS.TRENDING);
-
-// ==================== DEALS APIs ====================
-export const getDeals = (category = 'all') => apiClient.get(`${ENDPOINTS.DEALS.GET_ALL}?category=${category}`);
-
-// ==================== DESTINATIONS APIs ====================
-export const getPopularDestinations = () => apiClient.get(ENDPOINTS.DESTINATIONS.POPULAR);
+export const searchFlights = (payload) => apiClient.post(ENDPOINTS.FLIGHTS.SEARCH, payload);
+export const revalidateFlightOffer = (reference) =>
+  apiClient.post(ENDPOINTS.FLIGHTS.REVALIDATE(reference));
+export const priceFlightBooking = (offerReference) =>
+  apiClient.post(ENDPOINTS.FLIGHTS.PRICE, { offerReference });
+export const createFlightBooking = (payload, idempotencyKey) =>
+  apiClient.post(ENDPOINTS.FLIGHTS.BOOK, payload, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
 
 // ==================== HOTELS APIs ====================
-export const searchHotels = (params) => apiClient.get(ENDPOINTS.HOTELS.SEARCH, { params });
+export const searchHotels = (payload) => apiClient.post(ENDPOINTS.HOTELS.SEARCH, payload);
+
+// ==================== BOOKINGS & TRAVELERS APIs ====================
+export const listBookings = (before) =>
+  apiClient.get(ENDPOINTS.BOOKINGS.LIST, {
+    params: before !== undefined && before !== null ? { before } : undefined,
+  });
+export const getBookingDetails = (bookingId) =>
+  apiClient.get(ENDPOINTS.BOOKINGS.DETAILS(bookingId));
+export const reconcileBooking = (bookingId) =>
+  apiClient.post(ENDPOINTS.BOOKINGS.RECONCILE(bookingId));
+export const getCancellationQuote = (bookingId) =>
+  apiClient.post(ENDPOINTS.BOOKINGS.CANCEL_QUOTE(bookingId));
+export const cancelBooking = (bookingId, payload) =>
+  apiClient.post(ENDPOINTS.BOOKINGS.CANCEL(bookingId), payload);
+export const createTraveler = (payload) =>
+  apiClient.post(ENDPOINTS.TRAVELERS.CREATE, payload);
+export const listTravelers = () =>
+  apiClient.get(ENDPOINTS.TRAVELERS.LIST);
+
+// ==================== ASK LAYLA APIs ====================
+export const createAskLaylaConversation = () =>
+  apiClient.post(ENDPOINTS.ASK_LAYLA.CONVERSATIONS);
+export const sendAskLaylaMessage = (conversationId, text) =>
+  apiClient.post(ENDPOINTS.ASK_LAYLA.MESSAGES(conversationId), { text });
 
 // ==================== USER APIs ====================
 export const getUserProfile = () => apiClient.get(ENDPOINTS.USER.PROFILE);

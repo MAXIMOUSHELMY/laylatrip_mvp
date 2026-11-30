@@ -3,8 +3,6 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
-import apiClient from '../../services/api';
-import { ENDPOINTS } from '../../services/endpoints';
 
 const TAILORED_EXPERIENCES = [
   {
@@ -231,21 +229,7 @@ export default function ActivitiesPage() {
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
 
   const loadActivities = (cityVal, queryVal) => {
-    apiClient
-      .get(ENDPOINTS.DISCOVERY.ACTIVITIES, {
-        params: cityVal && cityVal !== 'all' ? { city: cityVal } : {},
-      })
-      .then((res) => {
-        const list = Array.isArray(res) && res.length > 0 ? res : RECOMMENDED_ACTIVITIES;
-        const merged = list.map((item) => {
-          const fallback = RECOMMENDED_ACTIVITIES.find((r) => r.id === item.id) || {};
-          return { ...fallback, ...item };
-        });
-        setActivities(filterLocally(merged, cityVal, categoryFilter, queryVal));
-      })
-      .catch(() => {
-        setActivities(filterLocally(RECOMMENDED_ACTIVITIES, cityVal, categoryFilter, queryVal));
-      });
+    setActivities(filterLocally(RECOMMENDED_ACTIVITIES, cityVal, categoryFilter, queryVal));
   };
 
   const filterLocally = (list, cityVal, catVal, queryVal) => {

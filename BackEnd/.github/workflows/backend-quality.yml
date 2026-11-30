@@ -1,0 +1,37 @@
+name: Backend quality
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Start isolated PostgreSQL 18
+        run: |
+          docker run -d --name laylatrip-ci -p 127.0.0.1:55483:5432 \
+            -e POSTGRES_USER=laylatrip_test -e POSTGRES_DB=laylatrip_test \
+            -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18 \
+            -c cluster_name=laylatrip_automated_test
+          for attempt in $(seq 1 30); do
+            if docker exec laylatrip-ci pg_isready -h 127.0.0.1 -U laylatrip_test -d laylatrip_test; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Compile, migrate and test
+        env:
+          LAYLATRIP_RUN_POSTGRES_TESTS: 'true'
+        run: bash gradlew test bootJar runtimeSbom --console=plain
+      - name: Audit runtime dependencies
+        run: python3 scripts/audit_runtime_sbom.py build/reports/sbom/runtime.cdx.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-verification
+          path: |
+            build/reports/sbom/
+            build/reports/tests/

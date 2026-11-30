@@ -3,72 +3,57 @@ import { ENDPOINTS } from './endpoints';
 
 /**
  * AuthService
- * Handles authentication requests: login, registration, OTP, and social tokens.
+ * Handles authentication requests aligned with /api/auth/* and /api/account/verification/*.
  */
 export const authService = {
-  /**
-   * Request sign in OTP
-   * @param {{ email: string, phone: string, rememberDevice?: boolean }} credentials
-   */
   signIn(credentials) {
-    return apiClient.post(ENDPOINTS.AUTH.SIGNIN, credentials);
+    return apiClient.post(ENDPOINTS.AUTH.SIGNIN, {
+      email: credentials.email,
+      password: credentials.password,
+    });
   },
 
-  /**
-   * Register a new user account
-   * @param {{ firstName: string, lastName: string, email: string, password: string, phoneCountryCode?: string, phoneNumber?: string }} userData
-   * @param {string} [verificationCode]
-   */
-  register(userData, verificationCode) {
-    const config = verificationCode
-      ? { headers: { 'X-Verification-Code': verificationCode } }
-      : undefined;
-    return apiClient.post(ENDPOINTS.AUTH.REGISTER, userData, config);
+  register(userData) {
+    return apiClient.post(ENDPOINTS.AUTH.REGISTER, {
+      fullName: userData.fullName,
+      email: userData.email,
+      password: userData.password,
+      ...(userData.phone ? { phone: userData.phone } : {}),
+    });
   },
 
-  /**
-   * Verify one-time passcode
-   * @param {{ email: string, code: string, type?: string }} otpData
-   */
   verifyOTP(otpData) {
-    return apiClient.post(ENDPOINTS.AUTH.VERIFY_OTP, otpData);
+    return apiClient.post(ENDPOINTS.AUTH.VERIFY_CONFIRM, {
+      code: otpData.code,
+    });
   },
 
-  /**
-   * Resend one-time passcode
-   * @param {{ email: string, type?: string }} data
-   */
-  resendOTP(data) {
-    return apiClient.post(ENDPOINTS.AUTH.RESEND_OTP, data);
+  resendOTP() {
+    return apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST);
   },
 
-  /**
-   * Authenticate via third-party provider (Google/Apple)
-   * @param {{ provider: 'google' | 'apple', token: string }} data
-   */
-  socialLogin(data) {
-    return apiClient.post(ENDPOINTS.AUTH.SOCIAL, data);
+  getProfile() {
+    return apiClient.get(ENDPOINTS.USER.PROFILE);
   },
 
-  /**
-   * Save user authentication token in local storage
-   */
-  setToken(token) {
-    localStorage.setItem('authToken', token);
+  setToken(token, refreshToken) {
+    if (token) localStorage.setItem('authToken', token);
+    if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
   },
 
-  /**
-   * Retrieve current authentication token
-   */
   getToken() {
     return localStorage.getItem('authToken');
   },
 
-  /**
-   * Remove authentication token
-   */
   logout() {
+    const token = localStorage.getItem('authToken');
+    if (token) {
+      apiClient.post(ENDPOINTS.AUTH.LOGOUT).catch(() => {});
+    }
     localStorage.removeItem('authToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('userEmail');
+    localStorage.removeItem('userFullName');
   },
 };
 

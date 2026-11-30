@@ -42,35 +42,40 @@ export default function HotelsPage() {
   const normalizeBackendHotel = (item, params) => {
     if (item?.offer && item?.image) return item;
     const nights = Math.max(1, Number(item.nights || params.nights || 1));
-    const rooms = Math.max(1, Number(item.rooms || params.roomsCount || 1));
-    const total = parseFloat(item.amount) || 0;
-    const perNight = total > 0 ? Math.round(total / (nights * rooms)) : 450;
+    const roomsCount = Math.max(1, Number(item.roomsCount || item.rooms || params.roomsCount || 1));
+    const firstRoom = Array.isArray(item.rooms) && item.rooms.length > 0 ? item.rooms[0] : null;
+    const total = parseFloat(item.totalPrice ?? item.suggestedSellingPrice ?? item.amount) || 0;
+    const perNight = total > 0 ? Math.round(total / (nights * roomsCount)) : 450;
     return {
-      id: item.id,
-      name: item.name || 'Accommodation',
-      nameAr: item.nameAr || item.name || 'إقامة فندقية',
+      id: item.providerHotelReference || item.providerOfferReference || item.id,
+      name: item.hotelName || item.name || 'Accommodation',
+      nameAr: item.nameAr || item.hotelName || item.name || 'إقامة فندقية',
       city: item.city || params.city || 'Dubai',
       cityAr: item.cityAr || item.city || 'دبي',
-      country: item.country || '',
-      countryAr: item.countryAr || '',
+      country: item.countryCode || item.country || '',
+      countryAr: item.countryAr || item.countryCode || '',
       image:
+        item.imageUrl ||
         item.photoUrl ||
         'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80',
-      rating: Math.max(1, Math.min(5, Math.round(Number(item.rating) || 4))),
-      freeCancellation: Boolean(params.freeCancellationOnly),
-      breakfastIncluded: Boolean(params.breakfastIncluded),
+      rating: Math.max(1, Math.min(5, Math.round(Number(item.starRating ?? item.rating) || 4))),
+      freeCancellation:
+        firstRoom?.refundableTag === 'RFN' || Boolean(params.freeCancellationOnly),
+      breakfastIncluded:
+        Boolean(firstRoom?.boardName?.toLowerCase().includes('breakfast')) ||
+        Boolean(params.breakfastIncluded),
       propertyType: 'hotels',
       offer: {
-        id: item.id,
-        providerOfferReference: item.id || 'DUFFEL-STAY',
-        roomDescription: item.description || item.address || 'Standard Room',
-        roomDescriptionAr: item.description || item.address || 'غرفة قياسية',
-        cancellationPolicy: params.freeCancellationOnly
-          ? 'Free cancellation available'
-          : 'Standard hotel policy',
-        cancellationPolicyAr: params.freeCancellationOnly
-          ? 'إلغاء مجاني متاح'
-          : 'سياسة الفندق القياسية',
+        id: item.providerOfferReference || item.id,
+        providerOfferReference: item.providerOfferReference || item.id || 'LTP-STAY',
+        roomDescription: firstRoom?.roomName || item.description || item.address || 'Standard Room',
+        roomDescriptionAr: firstRoom?.roomName || item.description || item.address || 'غرفة قياسية',
+        cancellationPolicy:
+          firstRoom?.cancellationPolicy ||
+          (params.freeCancellationOnly ? 'Free cancellation available' : 'Standard hotel policy'),
+        cancellationPolicyAr:
+          firstRoom?.cancellationPolicy ||
+          (params.freeCancellationOnly ? 'إلغاء مجاني متاح' : 'سياسة الفندق القياسية'),
         totalPrice: perNight,
         currency: item.currency || 'SAR',
       },
@@ -120,7 +125,9 @@ export default function HotelsPage() {
         minRating: params.minRating,
       });
 
-      const rawItems = response?.hotels || response?.data?.data || response?.data;
+      const rawItems = Array.isArray(response)
+        ? response
+        : response?.hotels || response?.data?.data || response?.data;
       if (Array.isArray(rawItems) && rawItems.length > 0) {
         setSearchResults(rawItems.map((item) => normalizeBackendHotel(item, params)));
       } else {

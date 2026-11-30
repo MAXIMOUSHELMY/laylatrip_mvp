@@ -16,6 +16,8 @@ const Header = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const isAr = (i18n.language || 'en').startsWith('ar');
+  const isHi = (i18n.language || 'en').startsWith('hi');
+  const currentLangCode = (i18n.language || 'en').split('-')[0].toUpperCase();
   const [scrolled, setScrolled] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(authService.getToken()));
   const userEmail = localStorage.getItem('userEmail') || '';
@@ -41,9 +43,7 @@ const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [currencyDropdownOpen, setCurrencyDropdownOpen] = useState(false);
-  const currentLangCode = (i18n.language || 'en').toUpperCase();
   const [selectedCurrency, setSelectedCurrency] = useState(CURRENCIES[0]);
-  const [wishlistCount] = useState(3);
 
   const langRef = useRef(null);
   const currencyRef = useRef(null);
@@ -76,11 +76,6 @@ const Header = () => {
         scrolled ? 'shadow-lg shadow-black/5' : ''
       }`}
     >
-      {/* Top promotional strip */}
-      <div className="bg-primary text-white text-center text-[11px] sm:text-xs py-2 px-3 font-semibold tracking-wide leading-4">
-        {t('header.promoStrip')}
-      </div>
-
       <div className="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 xl:px-10">
         <div className="flex items-center justify-between gap-4 h-[68px] lg:h-[76px]">
           {/* Logo */}
@@ -152,6 +147,15 @@ const Header = () => {
                     <span>🇸🇦</span>
                     <span>العربية</span>
                   </button>
+                  <button
+                    onClick={() => handleLanguageChange('HI')}
+                    className={`w-full text-start px-4 py-2 text-sm hover:bg-surface-container flex items-center gap-2 transition-colors ${
+                      currentLangCode === 'HI' ? 'text-primary font-semibold' : 'text-on-surface'
+                    }`}
+                  >
+                    <span>🇮🇳</span>
+                    <span>हिन्दी</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -170,7 +174,7 @@ const Header = () => {
                 <span className="material-symbols-outlined text-base">expand_more</span>
               </button>
               {currencyDropdownOpen && (
-                <div className="absolute ltr:right-0 rtl:left-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-outline-variant py-1 min-w-[200px] max-h-72 overflow-y-auto z-50">
+                <div className="absolute ltr:right-0 rtl:left-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-outline-variant py-1 min-w-[240px] max-h-80 overflow-y-auto z-50">
                   {CURRENCIES.map((curr) => (
                     <button
                       key={curr.code}
@@ -183,26 +187,13 @@ const Header = () => {
                       }`}
                     >
                       <span>{curr.flag}</span>
-                      <span>{curr.code}</span>
-                      <span className="text-on-surface-variant text-xs ltr:ml-auto rtl:mr-auto">{curr.label}</span>
+                      <span className="font-semibold">{curr.code}</span>
+                      <span className="text-on-surface-variant text-xs ltr:ml-auto rtl:mr-auto truncate">{curr.label}</span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
-
-            {/* Wishlist */}
-            <button
-              className="relative p-2.5 text-on-surface hover:text-primary hover:bg-primary/5 rounded-xl transition-colors"
-              aria-label={t('header.wishlist')}
-            >
-              <span className="material-symbols-outlined">favorite</span>
-              {wishlistCount > 0 && (
-                <span className="absolute -top-0.5 ltr:-right-0.5 rtl:-left-0.5 bg-red-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full leading-none">
-                  {wishlistCount}
-                </span>
-              )}
-            </button>
 
             {/* Sign In & Register Buttons / Account */}
             {isAuthenticated ? (
@@ -212,7 +203,7 @@ const Header = () => {
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 px-3 py-2 rounded-xl whitespace-nowrap"
                 >
                   <span className="material-symbols-outlined text-base">account_circle</span>
-                  <span className="max-w-[140px] truncate">{userEmail || (isAr ? 'حسابي' : 'My Account')}</span>
+                  <span className="max-w-[140px] truncate">{userEmail || (isHi ? 'मेरा खाता' : isAr ? 'حسابي' : 'My Account')}</span>
                 </Link>
                 <button
                   type="button"
@@ -220,7 +211,7 @@ const Header = () => {
                   className="inline-flex items-center gap-1 border border-outline-variant text-on-surface hover:bg-surface-container px-3 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap"
                 >
                   <span className="material-symbols-outlined text-base">logout</span>
-                  {isAr ? 'خروج' : 'Sign Out'}
+                  {isHi ? 'साइन आउट' : isAr ? 'خروج' : 'Sign Out'}
                 </button>
               </div>
             ) : (
@@ -286,7 +277,7 @@ const Header = () => {
 
             {/* Mobile Lang & Currency */}
             <div className="flex items-center justify-between gap-3 px-4 py-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => handleLanguageChange('EN')}
                   className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
@@ -302,6 +293,14 @@ const Header = () => {
                   }`}
                 >
                   🇸🇦 العربية
+                </button>
+                <button
+                  onClick={() => handleLanguageChange('HI')}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                    currentLangCode === 'HI' ? 'bg-primary text-white' : 'bg-surface-container text-on-surface'
+                  }`}
+                >
+                  🇮🇳 हिन्दी
                 </button>
               </div>
               <span className="text-sm font-medium text-on-surface">
@@ -319,7 +318,7 @@ const Header = () => {
                     className="w-full flex items-center justify-center gap-2 bg-primary/10 text-primary px-4 py-2.5 rounded-xl text-sm font-semibold"
                   >
                     <span className="material-symbols-outlined text-lg">account_circle</span>
-                    {userEmail || (isAr ? 'حسابي' : 'My Account')}
+                    {userEmail || (isHi ? 'मेरा खाता' : isAr ? 'حسابي' : 'My Account')}
                   </Link>
                   <button
                     type="button"
@@ -327,7 +326,7 @@ const Header = () => {
                     className="w-full flex items-center justify-center gap-2 border border-outline-variant text-on-surface hover:bg-surface-container px-4 py-2 rounded-xl text-sm font-medium transition-colors"
                   >
                     <span className="material-symbols-outlined text-lg">logout</span>
-                    {isAr ? 'تسجيل الخروج' : 'Sign Out'}
+                    {isHi ? 'साइन आउट' : isAr ? 'تسجيل الخروج' : 'Sign Out'}
                   </button>
                 </>
               ) : (

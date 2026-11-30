@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { PASSWORD_STRENGTH_META } from '../../constants';
 import { authService } from '../../services/authService';
 import {
@@ -23,7 +22,7 @@ import PhoneInput from '../../components/common/PhoneInput';
  */
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   /* ---- form state ---- */
   const [fullName, setFullName] = useState('');
@@ -72,52 +71,28 @@ export default function RegisterPage() {
 
     setLoading(true);
     setErrors({});
-    const parts = fullName.trim().split(/\s+/);
-    const firstName = parts[0] || fullName.trim();
-    const lastName = parts.length > 1 ? parts.slice(1).join(' ') : firstName;
-
-    const parsedPhone = phone ? parsePhoneNumberFromString(phone) : null;
     const payload = {
-      firstName,
-      lastName,
+      fullName: fullName.trim(),
       email: email.trim(),
       password,
-      ...(parsedPhone && parsedPhone.countryCallingCode && parsedPhone.nationalNumber
-        ? {
-            phoneCountryCode: `+${parsedPhone.countryCallingCode}`,
-            phoneNumber: parsedPhone.nationalNumber,
-          }
-        : {}),
+      ...(phone && phone.trim() ? { phone: phone.trim() } : {}),
     };
 
     try {
-      await authService.register(payload);
-      try {
-        const loginRes = await authService.signIn({ email: payload.email, password });
-        const token = loginRes?.accessToken || loginRes?.token;
-        if (token) {
-          authService.setToken(token);
-          localStorage.setItem('userEmail', payload.email);
-        }
+      const res = await authService.register(payload);
+      const token = res?.token || res?.accessToken;
+      if (token) {
+        authService.setToken(token, res?.refreshToken);
+        localStorage.setItem('userEmail', res?.email || payload.email);
+        if (res?.fullName) localStorage.setItem('userFullName', res.fullName);
         setSuccessAlert(true);
         setTimeout(() => navigate('/'), 1000);
-      } catch {
+      } else {
         setSuccessAlert(true);
         setTimeout(() => navigate('/signin'), 1200);
       }
     } catch (err) {
-      const msg = err?.message || '';
-      if (err?.status === 400 && msg.toLowerCase().includes('verification code')) {
-        try {
-          await authService.resendOTP({ email: payload.email });
-          navigate('/verify-otp', { state: { email: payload.email, registrationData: payload } });
-          return;
-        } catch (otpErr) {
-          setErrors({ form: otpErr?.message || msg });
-          return;
-        }
-      }
-      setErrors({ form: msg || t('validation.genericError') });
+      setErrors({ form: err?.message || t('validation.genericError') });
     } finally {
       setLoading(false);
     }
@@ -140,7 +115,7 @@ export default function RegisterPage() {
             {t('auth.fastConcierge')}
           </span>
           <span className="text-xs text-[#717785] bg-gray-100 px-3 py-1.5 rounded-full">
-            {i18n.language === 'ar' ? 'ر.س · العربية (الخليج)' : 'SAR · English (GCC)'}
+            {t('common.currencyLang')}
           </span>
         </div>
 

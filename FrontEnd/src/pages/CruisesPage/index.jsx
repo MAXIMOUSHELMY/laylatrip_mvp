@@ -3,8 +3,6 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
-import apiClient from '../../services/api';
-import { ENDPOINTS } from '../../services/endpoints';
 
 const CRUISE_COLLECTIONS = [
   {
@@ -144,21 +142,7 @@ export default function CruisesPage() {
   const [reserved, setReserved] = useState(false);
 
   const applySearch = (regionVal, portVal, nightsVal) => {
-    apiClient
-      .get(ENDPOINTS.DISCOVERY.CRUISES, {
-        params: regionVal && regionVal !== 'all' ? { region: regionVal } : {},
-      })
-      .then((res) => {
-        const list = Array.isArray(res) && res.length > 0 ? res : CRUISE_CATALOG;
-        const merged = list.map((item) => ({
-          ...(CRUISE_CATALOG.find((c) => c.id === item.id) || {}),
-          ...item,
-        }));
-        setCruises(filterCruises(merged, regionVal, portVal, nightsVal));
-      })
-      .catch(() => {
-        setCruises(filterCruises(CRUISE_CATALOG, regionVal, portVal, nightsVal));
-      });
+    setCruises(filterCruises(CRUISE_CATALOG, regionVal, portVal, nightsVal));
   };
 
   const filterCruises = (list, regionVal, portVal, nightsVal) => {

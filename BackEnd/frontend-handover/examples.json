@@ -1,0 +1,1473 @@
+{
+  "DELETE /api/checkouts/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "204": null
+    }
+  },
+  "DELETE /api/travelers/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "204": null
+    }
+  },
+  "GET /actuator/health": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "status": "UP"
+      },
+      "503": {
+        "status": "DOWN"
+      }
+    }
+  },
+  "GET /actuator/health/liveness": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "status": "UP"
+      },
+      "503": {
+        "status": "DOWN"
+      }
+    }
+  },
+  "GET /actuator/health/readiness": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "status": "UP"
+      },
+      "503": {
+        "status": "DOWN"
+      }
+    }
+  },
+  "GET /api/accessibility/bookings/{id}/confirmation": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "details": {
+          "amount": 125,
+          "confirmationReference": "<sandbox-supplier-reference>",
+          "createdAt": "2030-01-10T09:00:00Z",
+          "currency": "USD",
+          "id": 1,
+          "itinerary": null,
+          "paymentStatus": "sample",
+          "simulatedPayment": true,
+          "status": "CONFIRMED",
+          "type": "FLIGHT"
+        },
+        "heading": "sample",
+        "itineraryText": "sample",
+        "status": "CONFIRMED"
+      }
+    }
+  },
+  "GET /api/accessibility/preferences": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "highContrast": true,
+        "language": "ar-EG",
+        "reducedMotion": true,
+        "screenReader": true,
+        "textSizePercent": 100,
+        "voiceEnabled": true
+      }
+    }
+  },
+  "GET /api/account/profile": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "checkoutReminders": true,
+        "email": "sample",
+        "emailVerified": true,
+        "id": 1,
+        "locale": "ar",
+        "name": "Example Guest",
+        "phone": "+12025550101",
+        "state": "ACTIVE"
+      }
+    }
+  },
+  "GET /api/account/security-history": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "time": "2030-01-10T09:00:00Z",
+          "type": "FLIGHT"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/audit": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "action": "sample",
+          "actor": 1,
+          "created_at": "2030-01-10T09:00:00Z",
+          "id": 1,
+          "subject_id": 1,
+          "subject_type": "sample"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/bookings": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "booking_type": "FLIGHT",
+          "created_at": "2030-01-10T09:00:00Z",
+          "currency": "USD",
+          "id": 1,
+          "status": "CONFIRMED",
+          "total_amount": 125,
+          "user_id": 1
+        }
+      ]
+    }
+  },
+  "GET /api/admin/bookings/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "booking_type": "FLIGHT",
+        "created_at": "2030-01-10T09:00:00Z",
+        "currency": "USD",
+        "id": 1,
+        "itinerary": "{}",
+        "status": "CONFIRMED",
+        "total_amount": 125,
+        "user_id": 1
+      }
+    }
+  },
+  "GET /api/admin/bookings/{id}/attempts": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "api_identifier": "sample",
+          "attempt_type": "sample",
+          "completed_at": "2030-01-10T09:00:00Z",
+          "id": 1,
+          "requested_at": "2030-01-10T09:00:00Z",
+          "status": "CONFIRMED"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/bookings/{id}/history": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "created_at": "2030-01-10T09:00:00Z",
+          "id": 1,
+          "status": "CONFIRMED"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/bookings/{id}/requests": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "amount": 125,
+          "approved_by": 1,
+          "created_at": "2030-01-10T09:00:00Z",
+          "currency": "USD",
+          "id": 1,
+          "kind": "FLIGHT",
+          "requested_by": 1,
+          "state": "ACTIVE"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/customers": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "account_state": "ACTIVE",
+          "created_at": "2030-01-10T09:00:00Z",
+          "full_name": "Example Guest",
+          "id": 1,
+          "verified": true
+        }
+      ]
+    }
+  },
+  "GET /api/admin/customers/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "account_state": "ACTIVE",
+        "created_at": "2030-01-10T09:00:00Z",
+        "full_name": "Example Guest",
+        "id": 1,
+        "locale": "ar",
+        "verified": true
+      }
+    }
+  },
+  "GET /api/admin/customers/{id}/{type}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "amount": 125,
+          "booking_id": 1,
+          "created_at": "2030-01-10T09:00:00Z",
+          "currency": "USD",
+          "gateway": "SANDBOX",
+          "id": 1,
+          "status": "CONFIRMED"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/dashboard/{metric}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "label": "ACTIVE",
+          "total": 1,
+          "verified": 1
+        }
+      ]
+    }
+  },
+  "GET /api/admin/departments": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "active": true,
+          "id": 1,
+          "name": "Example Guest"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/employees": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "active": true,
+          "department_id": 1,
+          "full_name": "Example Guest",
+          "role": "EMPLOYEE",
+          "user_id": 1
+        }
+      ]
+    }
+  },
+  "GET /api/admin/finance": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "currency": "USD",
+          "estimatedGrossProfit": 1,
+          "estimatedMarginBeforeUnverifiedCosts": 1,
+          "realRevenueRecognized": 0,
+          "realizedProfitRecognized": 0,
+          "simulatedCaptured": 1,
+          "simulatedNet": 1,
+          "simulatedRefunded": 0
+        }
+      ]
+    }
+  },
+  "GET /api/admin/finance/commissions": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "booking_type": "FLIGHT",
+          "currency": "USD",
+          "known_provider_commission_amount": 1,
+          "known_provider_commissions": 1,
+          "quote_count": 1,
+          "quoted_discount": 1,
+          "quoted_markup": 1,
+          "quoted_sales": 1,
+          "quoted_service_fee": 1,
+          "supplier_quote": 1
+        }
+      ]
+    }
+  },
+  "GET /api/admin/finance/rules": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "approved_by": 1,
+          "created_at": "2030-01-10T09:00:00Z",
+          "currency": "USD",
+          "discount": 0,
+          "fee": 0,
+          "fixed_markup": 1,
+          "id": 1,
+          "kind": "FLIGHT",
+          "percentage": 0,
+          "requested_by": 1,
+          "state": "ACTIVE"
+        }
+      ]
+    }
+  },
+  "GET /api/admin/{scope}/{id}/notes": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "author": 1,
+          "body": "Synthetic internal note",
+          "created_at": "2030-01-10T09:00:00Z",
+          "id": 1
+        }
+      ]
+    }
+  },
+  "GET /api/ask-layla/bookings": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "amount": 125,
+          "confirmationReference": "<sandbox-supplier-reference>",
+          "createdAt": "2030-01-10T09:00:00Z",
+          "currency": "USD",
+          "id": 1,
+          "itinerary": null,
+          "paymentStatus": "sample",
+          "simulatedPayment": true,
+          "status": "CONFIRMED",
+          "type": "FLIGHT"
+        }
+      ]
+    }
+  },
+  "GET /api/ask-layla/conversations": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        1
+      ]
+    }
+  },
+  "GET /api/ask-layla/conversations/{id}/messages": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "id": 1,
+          "role": "user",
+          "text": "What dates would you like to travel?"
+        }
+      ]
+    }
+  },
+  "GET /api/ask-layla/preferences": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "accessible_text": true,
+        "language": "ar-EG"
+      }
+    }
+  },
+  "GET /api/auth/me": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "email": "guest@example.test",
+        "id": "1",
+        "roles": [
+          "USER"
+        ]
+      }
+    }
+  },
+  "GET /api/bookings": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "amount": 125,
+          "confirmationReference": "<sandbox-supplier-reference>",
+          "createdAt": "2030-01-10T09:00:00Z",
+          "currency": "USD",
+          "id": 1,
+          "itinerary": null,
+          "paymentStatus": "sample",
+          "simulatedPayment": true,
+          "status": "CONFIRMED",
+          "type": "FLIGHT"
+        }
+      ]
+    }
+  },
+  "GET /api/bookings/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "amount": 125,
+        "confirmationReference": "<sandbox-supplier-reference>",
+        "createdAt": "2030-01-10T09:00:00Z",
+        "currency": "USD",
+        "id": 1,
+        "itinerary": null,
+        "paymentStatus": "sample",
+        "simulatedPayment": true,
+        "status": "CONFIRMED",
+        "type": "FLIGHT"
+      }
+    }
+  },
+  "GET /api/bookings/{id}/history": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "at": "2030-01-10T09:00:00Z",
+          "status": "CONFIRMED"
+        }
+      ]
+    }
+  },
+  "GET /api/bookings/{id}/payments": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "amount": 125,
+        "bookingId": 1,
+        "currency": "USD",
+        "id": 1,
+        "simulated": true,
+        "status": "SIMULATED_CAPTURED",
+        "transactionReference": "simulation-1"
+      }
+    }
+  },
+  "GET /api/bookings/{id}/payments/history": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "amount": 125,
+          "at": "2030-01-10T09:00:00Z",
+          "operation": "CAPTURE",
+          "outcome": "SIMULATED_CAPTURED",
+          "reference": "simulation-1"
+        }
+      ]
+    }
+  },
+  "GET /api/travelers": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": [
+        {
+          "dateOfBirth": "1990-01-10",
+          "firstName": "Example",
+          "id": 1,
+          "lastName": "Guest",
+          "nationality": "EG",
+          "passportExpiryDate": "2030-01-10",
+          "passportSaved": false
+        }
+      ]
+    }
+  },
+  "GET /api/travelers/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "dateOfBirth": "1990-01-10",
+        "firstName": "Example",
+        "id": 1,
+        "lastName": "Guest",
+        "nationality": "EG",
+        "passportExpiryDate": "2030-01-10",
+        "passportSaved": false
+      }
+    }
+  },
+  "POST /api/accessibility/speech/synthesize": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "consent": true,
+      "language": "ar-EG",
+      "text": "What dates would you like to travel?"
+    },
+    "responses": {
+      "200": "<binary WAV response>"
+    }
+  },
+  "POST /api/accessibility/speech/transcribe": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "consent": true,
+      "language": "ar-EG",
+      "wavBase64": "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA=="
+    },
+    "responses": {
+      "200": {
+        "language": "ar-EG",
+        "text": "What dates would you like to travel?"
+      }
+    }
+  },
+  "POST /api/account/deactivate": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "password": "<local-password>"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/account/email/confirm": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "code": "0123456",
+      "email": "guest@example.test"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/account/email/request": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "email": "guest@example.test",
+      "password": "<local-password>"
+    },
+    "responses": {
+      "202": null
+    }
+  },
+  "POST /api/account/password": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "current": "<local-password>",
+      "replacement": "<local-password>"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/account/verification/confirm": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "code": "0123456"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/account/verification/request": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "202": null
+    }
+  },
+  "POST /api/admin/booking-requests/{id}/approve": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "state": "COMPLETED"
+      }
+    }
+  },
+  "POST /api/admin/bookings/{id}/cancellation-requests": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "quote": "example-quote"
+    },
+    "responses": {
+      "200": {
+        "id": 1
+      }
+    }
+  },
+  "POST /api/admin/bookings/{id}/reconcile": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "status": "CONFIRMED"
+      }
+    }
+  },
+  "POST /api/admin/bookings/{id}/refund-requests": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "amount": 125,
+      "currency": "USD"
+    },
+    "responses": {
+      "200": {
+        "id": 1
+      }
+    }
+  },
+  "POST /api/admin/departments": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "active": true,
+      "name": "Example Guest"
+    },
+    "responses": {
+      "200": {
+        "id": 1
+      }
+    }
+  },
+  "POST /api/admin/employees/invite": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "role": "SUPER_ADMIN",
+      "userId": 1
+    },
+    "responses": {
+      "202": null
+    }
+  },
+  "POST /api/admin/finance/rules": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "currency": "USD",
+      "discount": 0,
+      "fee": 0,
+      "fixed": 0,
+      "kind": "FLIGHT",
+      "percentage": 0
+    },
+    "responses": {
+      "200": {
+        "id": 1
+      }
+    }
+  },
+  "POST /api/admin/finance/rules/{id}/approve": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/admin/permission-groups": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "name": "Example Guest",
+      "permissions": []
+    },
+    "responses": {
+      "200": {
+        "id": 1
+      }
+    }
+  },
+  "POST /api/admin/travelers/passports/migrate": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "processed": 1
+      }
+    }
+  },
+  "POST /api/admin/{scope}/{id}/notes": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "body": "Synthetic internal note"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/ask-layla/bookings/{id}/cancellation-quote": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "booking": {
+          "amount": 125,
+          "confirmationReference": "<sandbox-supplier-reference>",
+          "createdAt": "2030-01-10T09:00:00Z",
+          "currency": "USD",
+          "id": 1,
+          "itinerary": null,
+          "paymentStatus": "sample",
+          "simulatedPayment": true,
+          "status": "CONFIRMED",
+          "type": "FLIGHT"
+        },
+        "terms": {
+          "currency": "USD",
+          "expiresAt": "2030-01-10T09:00:00Z",
+          "policy": "<supplier-policy>",
+          "quote": "example-quote",
+          "refundAmount": 1,
+          "refundTo": "<supplier-method>"
+        }
+      }
+    }
+  },
+  "POST /api/ask-layla/checkout/resume": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "approvalRequired": true,
+        "availability": "RECHECKED_NOT_GUARANTEED",
+        "checkoutId": "00000000-0000-4000-8000-000000000001",
+        "currency": "USD"
+      }
+    }
+  },
+  "POST /api/ask-layla/conversations": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "201": {
+        "id": 1
+      }
+    }
+  },
+  "POST /api/ask-layla/conversations/{id}/actions/confirm": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "action": {
+        "acceptHotelCharges": false,
+        "bookingId": 1,
+        "operation": "CANCEL",
+        "quote": "example-cancellation-quote"
+      },
+      "approved": true,
+      "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "confirmationReference": "<sandbox-supplier-reference>",
+        "createdAt": "2030-01-10T09:00:00Z",
+        "currency": "USD",
+        "id": 1,
+        "itinerary": null,
+        "paymentStatus": "sample",
+        "simulatedPayment": true,
+        "status": "CONFIRMED",
+        "type": "FLIGHT"
+      }
+    }
+  },
+  "POST /api/ask-layla/conversations/{id}/actions/prepare": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "acceptHotelCharges": false,
+      "bookingId": 1,
+      "operation": "CANCEL",
+      "quote": "example-cancellation-quote"
+    },
+    "responses": {
+      "200": {
+        "expiresAt": "2030-01-10T09:00:00Z",
+        "review": {
+          "currency": "USD",
+          "expiresAt": "2030-01-10T09:00:00Z",
+          "policy": "Terms available for review",
+          "quote": "example-quote",
+          "refundAmount": 125,
+          "refundTo": null
+        },
+        "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  },
+  "POST /api/ask-layla/conversations/{id}/messages": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "text": "What dates would you like to travel?"
+    },
+    "responses": {
+      "200": {
+        "comparisons": [],
+        "extractedIntent": {
+          "adults": 1,
+          "budget": 1,
+          "currency": "USD",
+          "departureDate": "sample",
+          "destination": "HRG",
+          "returnDate": "sample"
+        },
+        "format": "PLAIN_TEXT",
+        "language": "ar-EG",
+        "missing": [],
+        "offers": [],
+        "source": "OPENAI",
+        "text": "What dates would you like to travel?",
+        "verifications": []
+      }
+    }
+  },
+  "POST /api/ask-layla/conversations/{id}/prebook": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "reference": "example-hotel-offer"
+    },
+    "responses": {
+      "200": {
+        "currency": "USD",
+        "currentPrice": 125,
+        "expirationType": "LOCAL_REPLAY_DEADLINE",
+        "expiresAt": "2030-01-10T09:00:00Z",
+        "oldPrice": 125,
+        "prebookCreated": true,
+        "priceChanged": false,
+        "sessionId": "00000000-0000-4000-8000-000000000001",
+        "status": "VERIFIED"
+      }
+    }
+  },
+  "POST /api/ask-layla/conversations/{id}/stream": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "text": "What dates would you like to travel?"
+    },
+    "responses": {
+      "200": "event:progress\ndata:{\"stage\":\"model\"}\n\nevent:text\ndata:{\"text\":\"What dates would you like to travel?\"}\n\nevent:answer\ndata:{\"text\":\"What dates would you like to travel?\",\"language\":\"en\",\"missing\":[\"departureDate\"],\"offers\":[],\"comparisons\":[],\"verifications\":[],\"extractedIntent\":{},\"source\":\"OPENAI\",\"format\":\"PLAIN_TEXT\"}\n\n"
+    }
+  },
+  "POST /api/auth/login": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "email": "guest@example.test",
+      "password": "<local-password>"
+    },
+    "responses": {
+      "200": {
+        "email": "sample",
+        "fullName": "Example Guest",
+        "id": 1,
+        "refreshToken": "<runtime-refresh-token>",
+        "roles": [
+          "USER"
+        ],
+        "token": "<runtime-token>"
+      }
+    }
+  },
+  "POST /api/auth/logout": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/auth/password-reset/confirm": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "code": "0123456",
+      "email": "guest@example.test",
+      "password": "<local-password>"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/auth/password-reset/request": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "email": "guest@example.test"
+    },
+    "responses": {
+      "202": null
+    }
+  },
+  "POST /api/auth/refresh": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "refreshToken": "<runtime-refresh-token>"
+    },
+    "responses": {
+      "200": {
+        "email": "sample",
+        "fullName": "Example Guest",
+        "id": 1,
+        "refreshToken": "<runtime-refresh-token>",
+        "roles": [
+          "USER"
+        ],
+        "token": "<runtime-token>"
+      }
+    }
+  },
+  "POST /api/auth/register": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "email": "guest@example.test",
+      "fullName": "Example Guest",
+      "password": "<local-password>"
+    },
+    "responses": {
+      "201": {
+        "email": "sample",
+        "fullName": "Example Guest",
+        "id": 1,
+        "refreshToken": "<runtime-refresh-token>",
+        "roles": [
+          "USER"
+        ],
+        "token": "<runtime-token>"
+      },
+      "202": null
+    }
+  },
+  "POST /api/bookings/{id}/cancel": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "acceptPossibleHotelCharges": false,
+      "quote": "example-cancellation-quote"
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "confirmationReference": "<sandbox-supplier-reference>",
+        "createdAt": "2030-01-10T09:00:00Z",
+        "currency": "USD",
+        "id": 1,
+        "itinerary": null,
+        "paymentStatus": "SIMULATED_CANCELED",
+        "simulatedPayment": true,
+        "status": "CANCELED",
+        "type": "FLIGHT"
+      }
+    }
+  },
+  "POST /api/bookings/{id}/cancellation-quote": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "currency": "USD",
+        "expiresAt": "2030-01-10T09:00:00Z",
+        "policy": "<supplier-policy>",
+        "quote": "example-quote",
+        "refundAmount": 1,
+        "refundTo": "<supplier-method>"
+      }
+    }
+  },
+  "POST /api/bookings/{id}/payments/intent": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "amount": 125,
+      "currency": "USD"
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "bookingId": 1,
+        "currency": "USD",
+        "id": 1,
+        "simulated": true,
+        "status": "SIMULATED_PENDING",
+        "transactionReference": "simulation-1"
+      }
+    }
+  },
+  "POST /api/bookings/{id}/payments/reconcile": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "amount": 125,
+        "bookingId": 1,
+        "currency": "USD",
+        "id": 1,
+        "simulated": true,
+        "status": "SIMULATED_CAPTURED",
+        "transactionReference": "simulation-1"
+      }
+    }
+  },
+  "POST /api/bookings/{id}/payments/{operation}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "amount": 125,
+      "currency": "USD"
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "bookingId": 1,
+        "currency": "USD",
+        "id": 1,
+        "simulated": true,
+        "status": "SIMULATED_AUTHORIZED",
+        "transactionReference": "simulation-1"
+      }
+    }
+  },
+  "POST /api/bookings/{id}/reconcile": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "amount": 125,
+        "confirmationReference": "<sandbox-supplier-reference>",
+        "createdAt": "2030-01-10T09:00:00Z",
+        "currency": "USD",
+        "id": 1,
+        "itinerary": null,
+        "paymentStatus": "sample",
+        "simulatedPayment": true,
+        "status": "CONFIRMED",
+        "type": "FLIGHT"
+      }
+    }
+  },
+  "POST /api/checkouts": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "kind": "FLIGHT",
+      "offerReference": "example-flight-offer"
+    },
+    "responses": {
+      "201": {
+        "amount": 125,
+        "currency": "USD",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "kind": "FLIGHT",
+        "prebook": "00000000-0000-4000-8000-000000000001",
+        "reference": "example-offer"
+      }
+    }
+  },
+  "POST /api/checkouts/resume": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "token": "<runtime-token>"
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "approvalRequired": true,
+        "availability": "RECHECKED_NOT_GUARANTEED",
+        "checkoutId": "00000000-0000-4000-8000-000000000001",
+        "currency": "USD"
+      }
+    }
+  },
+  "POST /api/checkouts/unsubscribe": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/flights/bookings": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "approvedAmount": 125,
+      "approvedCurrency": "USD",
+      "offerReference": "example-flight-offer",
+      "travelers": [
+        {
+          "gender": "m",
+          "phone": "+12025550101",
+          "title": "mr",
+          "travelerId": 1
+        }
+      ]
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "confirmationReference": "<sandbox-supplier-reference>",
+        "createdAt": "2030-01-10T09:00:00Z",
+        "currency": "USD",
+        "id": 1,
+        "itinerary": null,
+        "paymentStatus": "SIMULATED_CAPTURED",
+        "simulatedPayment": true,
+        "status": "CONFIRMED",
+        "type": "FLIGHT"
+      }
+    }
+  },
+  "POST /api/flights/bookings/price": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "offerReference": "example-flight-offer"
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "currency": "USD"
+      }
+    }
+  },
+  "POST /api/flights/offers/{reference}/revalidate": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "responses": {
+      "200": {
+        "currency": "USD",
+        "currentPrice": 125,
+        "expiresAt": "2030-01-10T09:00:00Z",
+        "offerReference": "example-offer",
+        "oldCurrency": "USD",
+        "oldPrice": 125,
+        "priceChanged": false,
+        "status": "VERIFIED"
+      }
+    }
+  },
+  "POST /api/flights/search": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "adults": 1,
+      "cabinClass": "economy",
+      "departureDate": "2030-01-10",
+      "destination": "HRG",
+      "origin": "CAI"
+    },
+    "responses": {
+      "200": [
+        {
+          "adultsCount": 1,
+          "arrivalAt": "2030-01-10T10:00:00",
+          "cabinClass": "economy",
+          "currency": "USD",
+          "departureAt": "2030-01-10T09:00:00",
+          "destination": "HRG",
+          "expiresAt": "2030-01-10T09:00:00Z",
+          "minorAges": [],
+          "origin": "CAI",
+          "providerOfferReference": "example-offer",
+          "returnDate": "2030-01-13",
+          "segments": [
+            {
+              "airlineName": "sample",
+              "arrivalAt": "2030-01-10T10:00:00",
+              "departureAt": "2030-01-10T09:00:00",
+              "destination": "HRG",
+              "flightNumber": "sample",
+              "origin": "CAI",
+              "sliceOrder": 1
+            }
+          ],
+          "stops": 1,
+          "totalPrice": 125,
+          "tripType": "sample"
+        }
+      ]
+    }
+  },
+  "POST /api/hotels/bookings": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "approvedAmount": 125,
+      "approvedCurrency": "USD",
+      "prebookSessionId": "00000000-0000-4000-8000-000000000001",
+      "travelers": [
+        {
+          "room": 1,
+          "travelerId": 1
+        }
+      ]
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "confirmationReference": "<sandbox-supplier-reference>",
+        "createdAt": "2030-01-10T09:00:00Z",
+        "currency": "USD",
+        "id": 1,
+        "itinerary": null,
+        "paymentStatus": "SIMULATED_CAPTURED",
+        "simulatedPayment": true,
+        "status": "CONFIRMED",
+        "type": "HOTEL"
+      }
+    }
+  },
+  "POST /api/hotels/bookings/price": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "prebookSessionId": "00000000-0000-4000-8000-000000000001"
+    },
+    "responses": {
+      "200": {
+        "amount": 125,
+        "currency": "USD"
+      }
+    }
+  },
+  "POST /api/hotels/prebook": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "offerReference": "example-offer"
+    },
+    "responses": {
+      "200": {
+        "currency": "USD",
+        "currentPrice": 125,
+        "expirationType": "LOCAL_REPLAY_DEADLINE",
+        "expiresAt": "2030-01-10T09:00:00Z",
+        "oldPrice": 125,
+        "prebookCreated": true,
+        "priceChanged": false,
+        "sessionId": "00000000-0000-4000-8000-000000000001",
+        "status": "VERIFIED"
+      }
+    }
+  },
+  "POST /api/hotels/prebook/reconcile": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "offerReference": "example-offer"
+    },
+    "responses": {
+      "200": {
+        "status": "UNKNOWN"
+      }
+    }
+  },
+  "POST /api/hotels/search": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "checkIn": "2030-01-10",
+      "checkOut": "2030-01-13",
+      "city": "Hurghada",
+      "countryCode": "EG",
+      "currency": "USD",
+      "guestNationality": "EG",
+      "occupancies": [
+        {
+          "adults": 2,
+          "children": [
+            8
+          ]
+        },
+        {
+          "adults": 1,
+          "children": []
+        }
+      ]
+    },
+    "responses": {
+      "200": [
+        {
+          "address": "sample",
+          "checkIn": "2030-01-10",
+          "checkOut": "2030-01-13",
+          "city": "Hurghada",
+          "countryCode": "EG",
+          "currency": "USD",
+          "guestsCount": 1,
+          "hotelName": "sample",
+          "imageUrl": "https://example.test/hotel.jpg",
+          "providerHotelReference": "example-hotel",
+          "providerOfferReference": "example-offer",
+          "rooms": [
+            {
+              "adults": 1,
+              "boardName": "sample",
+              "boardType": "sample",
+              "cancellationPolicy": "sample",
+              "children": 1,
+              "occupancyNumber": 1,
+              "rateId": "sample",
+              "refundableTag": "sample",
+              "roomName": "sample",
+              "taxesAndFees": [
+                {
+                  "amount": 125,
+                  "currency": "USD",
+                  "description": "sample",
+                  "included": true
+                }
+              ]
+            }
+          ],
+          "roomsCount": 1,
+          "starRating": 1,
+          "suggestedSellingPrice": 125,
+          "totalPrice": 125
+        }
+      ]
+    }
+  },
+  "POST /api/payments/webhooks/sandbox": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "amount": 125,
+      "bookingId": 1,
+      "currency": "USD",
+      "eventId": "example-event",
+      "outcome": "SUCCEEDED",
+      "reference": "example-offer"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/staff/accept": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "POST /api/travelers": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "dateOfBirth": "1990-01-10",
+      "firstName": "Example",
+      "lastName": "Guest",
+      "nationality": "EG"
+    },
+    "responses": {
+      "201": {
+        "dateOfBirth": "1990-01-10",
+        "firstName": "Example",
+        "id": 1,
+        "lastName": "Guest",
+        "nationality": "EG",
+        "passportExpiryDate": "2030-01-10",
+        "passportSaved": false
+      }
+    }
+  },
+  "PUT /api/accessibility/preferences": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "highContrast": true,
+      "language": "ar-EG",
+      "reducedMotion": true,
+      "screenReader": true,
+      "textSizePercent": 100,
+      "voiceEnabled": true
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "PUT /api/account/profile": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "checkoutReminders": true,
+      "locale": "ar",
+      "name": "Example Guest"
+    },
+    "responses": {
+      "200": {
+        "checkoutReminders": true,
+        "email": "sample",
+        "emailVerified": true,
+        "id": 1,
+        "locale": "ar",
+        "name": "Example Guest",
+        "phone": "+12025550101",
+        "state": "ACTIVE"
+      }
+    }
+  },
+  "PUT /api/admin/bookings/{id}/assignment": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "assignee": 1
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "PUT /api/admin/customers/{id}/status": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "suspended": false
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "PUT /api/admin/departments/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "active": true,
+      "name": "Example Guest"
+    },
+    "responses": {
+      "200": {
+        "id": 1
+      }
+    }
+  },
+  "PUT /api/admin/employees/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "active": true,
+      "role": "SUPER_ADMIN"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "PUT /api/admin/employees/{id}/permissions": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "groups": [
+        1
+      ],
+      "permissions": []
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "PUT /api/ask-layla/preferences": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "accessibleText": true,
+      "language": "ar-EG"
+    },
+    "responses": {
+      "204": null
+    }
+  },
+  "PUT /api/travelers/{id}": {
+    "description": "Synthetic example. Replace placeholders with values from your local workflow.",
+    "request": {
+      "dateOfBirth": "1990-01-10",
+      "firstName": "Example",
+      "lastName": "Guest",
+      "nationality": "EG"
+    },
+    "responses": {
+      "200": {
+        "dateOfBirth": "1990-01-10",
+        "firstName": "Example",
+        "id": 1,
+        "lastName": "Guest",
+        "nationality": "EG",
+        "passportExpiryDate": "2030-01-10",
+        "passportSaved": false
+      }
+    }
+  }
+}
