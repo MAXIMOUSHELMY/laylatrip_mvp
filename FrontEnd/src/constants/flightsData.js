@@ -4,27 +4,59 @@
  */
 
 export const AIRPORTS_CATALOG = [
-  { code: 'RUH', city: 'Riyadh', cityAr: 'الرياض', country: 'Saudi Arabia', countryAr: 'المملكة العربية السعودية', name: 'King Khalid International Airport', nameAr: 'مطار الملك خالد الدولي' },
-  { code: 'JED', city: 'Jeddah', cityAr: 'جدة', country: 'Saudi Arabia', countryAr: 'المملكة العربية السعودية', name: 'King Abdulaziz International Airport', nameAr: 'مطار الملك عبدالعزيز الدولي' },
-  { code: 'DMM', city: 'Dammam', cityAr: 'الدمام', country: 'Saudi Arabia', countryAr: 'المملكة العربية السعودية', name: 'King Fahd International Airport', nameAr: 'مطار الملك فهد الدولي' },
-  { code: 'MED', city: 'Madinah', cityAr: 'المدينة المنورة', country: 'Saudi Arabia', countryAr: 'المملكة العربية السعودية', name: 'Prince Mohammad bin Abdulaziz Airport', nameAr: 'مطار الأمير محمد بن عبدالعزيز الدولي' },
-  { code: 'DXB', city: 'Dubai', cityAr: 'دبي', country: 'United Arab Emirates', countryAr: 'الإمارات العربية المتحدة', name: 'Dubai International Airport', nameAr: 'مطار دبي الدولي' },
-  { code: 'AUH', city: 'Abu Dhabi', cityAr: 'أبوظبي', country: 'United Arab Emirates', countryAr: 'الإمارات العربية المتحدة', name: 'Zayed International Airport', nameAr: 'مطار زايد الدولي' },
-  { code: 'DOH', city: 'Doha', cityAr: 'الدوحة', country: 'Qatar', countryAr: 'قطر', name: 'Hamad International Airport', nameAr: 'مطار حمد الدولي' },
-  { code: 'KWI', city: 'Kuwait City', cityAr: 'مدينة الكويت', country: 'Kuwait', countryAr: 'الكويت', name: 'Kuwait International Airport', nameAr: 'مطار الكويت الدولي' },
-  { code: 'BAH', city: 'Manama', cityAr: 'المنامة', country: 'Bahrain', countryAr: 'البحرين', name: 'Bahrain International Airport', nameAr: 'مطار البحرين الدولي' },
-  { code: 'MCT', city: 'Muscat', cityAr: 'مسقط', country: 'Oman', countryAr: 'عُمان', name: 'Muscat International Airport', nameAr: 'مطار مسقط الدولي' },
-  { code: 'CAI', city: 'Cairo', cityAr: 'القاهرة', country: 'Egypt', countryAr: 'مصر', name: 'Cairo International Airport', nameAr: 'مطار القاهرة الدولي' },
-  { code: 'HRG', city: 'Hurghada', cityAr: 'الغردقة', country: 'Egypt', countryAr: 'مصر', name: 'Hurghada International Airport', nameAr: 'مطار الغردقة الدولي' },
-  { code: 'SSH', city: 'Sharm El Sheikh', cityAr: 'شرم الشيخ', country: 'Egypt', countryAr: 'مصر', name: 'Sharm El Sheikh International Airport', nameAr: 'مطار شرم الشيخ الدولي' },
-  { code: 'AMM', city: 'Amman', cityAr: 'عمّان', country: 'Jordan', countryAr: 'الأردن', name: 'Queen Alia International Airport', nameAr: 'مطار الملكة علياء الدولي' },
-  { code: 'IST', city: 'Istanbul', cityAr: 'إسطنبول', country: 'Turkey', countryAr: 'تركيا', name: 'Istanbul Airport', nameAr: 'مطار إسطنبول الدولي' },
-  { code: 'LHR', city: 'London', cityAr: 'لندن', country: 'United Kingdom', countryAr: 'المملكة المتحدة', name: 'London Heathrow Airport', nameAr: 'مطار هيثرو لندن' },
-  { code: 'CDG', city: 'Paris', cityAr: 'باريس', country: 'France', countryAr: 'فرنسا', name: 'Charles de Gaulle Airport', nameAr: 'مطار شارل ديغول' },
-  { code: 'ORY', city: 'Paris', cityAr: 'باريس', country: 'France', countryAr: 'فرنسا', name: 'Paris Orly Airport', nameAr: 'مطار باريس أورلي' },
-  { code: 'BCN', city: 'Barcelona', cityAr: 'برشلونة', country: 'Spain', countryAr: 'إسبانيا', name: 'Barcelona-El Prat Airport', nameAr: 'مطار برشلونة الدولي' },
-  { code: 'MAD', city: 'Madrid', cityAr: 'مدريد', country: 'Spain', countryAr: 'إسبانيا', name: 'Adolfo Suárez Madrid-Barajas', nameAr: 'مطار مدريد باراخاس' },
+  { code: 'RUH', city: 'Riyadh', cityAr: 'الرياض', country: 'Saudi Arabia', countryAr: 'المملكة العربية السعودية', name: 'King Khalid International Airport', nameAr: 'مطار الملك خالد الدولي', imageUrl: 'https://images.unsplash.com/photo-1586724237569-f3d0c1dee8c6?auto=format&fit=crop&w=600&q=80' },
+  { code: 'JED', city: 'Jeddah', cityAr: 'جدة', country: 'Saudi Arabia', countryAr: 'المملكة العربية السعودية', name: 'King Abdulaziz International Airport', nameAr: 'مطار الملك عبدالعزيز الدولي', imageUrl: 'https://images.unsplash.com/photo-1578895101408-1a36b834405b?auto=format&fit=crop&w=600&q=80' },
+  { code: 'DMM', city: 'Dammam', cityAr: 'الدمام', country: 'Saudi Arabia', countryAr: 'المملكة العربية السعودية', name: 'King Fahd International Airport', nameAr: 'مطار الملك فهد الدولي', imageUrl: 'https://images.unsplash.com/photo-1569154941061-e231b4725ef1?auto=format&fit=crop&w=600&q=80' },
+  { code: 'MED', city: 'Madinah', cityAr: 'المدينة المنورة', country: 'Saudi Arabia', countryAr: 'المملكة العربية السعودية', name: 'Prince Mohammad bin Abdulaziz Airport', nameAr: 'مطار الأمير محمد بن عبدالعزيز الدولي', imageUrl: 'https://images.unsplash.com/photo-1591604129939-f1efa4d9f7fa?auto=format&fit=crop&w=600&q=80' },
+  { code: 'DXB', city: 'Dubai', cityAr: 'دبي', country: 'United Arab Emirates', countryAr: 'الإمارات العربية المتحدة', name: 'Dubai International Airport', nameAr: 'مطار دبي الدولي', imageUrl: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=600&q=80' },
+  { code: 'AUH', city: 'Abu Dhabi', cityAr: 'أبوظبي', country: 'United Arab Emirates', countryAr: 'الإمارات العربية المتحدة', name: 'Zayed International Airport', nameAr: 'مطار زايد الدولي', imageUrl: 'https://images.unsplash.com/photo-1512632578888-169bbbc64f33?auto=format&fit=crop&w=600&q=80' },
+  { code: 'DOH', city: 'Doha', cityAr: 'الدوحة', country: 'Qatar', countryAr: 'قطر', name: 'Hamad International Airport', nameAr: 'مطار حمد الدولي', imageUrl: 'https://images.unsplash.com/photo-1559628376-f3fe5f782a2e?auto=format&fit=crop&w=600&q=80' },
+  { code: 'KWI', city: 'Kuwait City', cityAr: 'مدينة الكويت', country: 'Kuwait', countryAr: 'الكويت', name: 'Kuwait International Airport', nameAr: 'مطار الكويت الدولي', imageUrl: 'https://images.unsplash.com/photo-1580834341580-8c17a3a630ca?auto=format&fit=crop&w=600&q=80' },
+  { code: 'BAH', city: 'Manama', cityAr: 'المنامة', country: 'Bahrain', countryAr: 'البحرين', name: 'Bahrain International Airport', nameAr: 'مطار البحرين الدولي', imageUrl: 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=600&q=80' },
+  { code: 'MCT', city: 'Muscat', cityAr: 'مسقط', country: 'Oman', countryAr: 'عُمان', name: 'Muscat International Airport', nameAr: 'مطار مسقط الدولي', imageUrl: 'https://images.unsplash.com/photo-1597212618440-806262de4f6b?auto=format&fit=crop&w=600&q=80' },
+  { code: 'CAI', city: 'Cairo', cityAr: 'القاهرة', country: 'Egypt', countryAr: 'مصر', name: 'Cairo International Airport', nameAr: 'مطار القاهرة الدولي', imageUrl: 'https://images.unsplash.com/photo-1572252009286-268acec5ca0a?auto=format&fit=crop&w=600&q=80' },
+  { code: 'HRG', city: 'Hurghada', cityAr: 'الغردقة', country: 'Egypt', countryAr: 'مصر', name: 'Hurghada International Airport', nameAr: 'مطار الغردقة الدولي', imageUrl: 'https://images.unsplash.com/photo-1539768942893-daf53e448371?auto=format&fit=crop&w=600&q=80' },
+  { code: 'SSH', city: 'Sharm El Sheikh', cityAr: 'شرم الشيخ', country: 'Egypt', countryAr: 'مصر', name: 'Sharm El Sheikh International Airport', nameAr: 'مطار شرم الشيخ الدولي', imageUrl: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=600&q=80' },
+  { code: 'AMM', city: 'Amman', cityAr: 'عمّان', country: 'Jordan', countryAr: 'الأردن', name: 'Queen Alia International Airport', nameAr: 'مطار الملكة علياء الدولي', imageUrl: 'https://images.unsplash.com/photo-1547234935-80c7145ec969?auto=format&fit=crop&w=600&q=80' },
+  { code: 'IST', city: 'Istanbul', cityAr: 'إسطنبول', country: 'Turkey', countryAr: 'تركيا', name: 'Istanbul Airport', nameAr: 'مطار إسطنبول الدولي', imageUrl: 'https://images.unsplash.com/photo-1524231757912-21f4fe3a7200?auto=format&fit=crop&w=600&q=80' },
+  { code: 'LHR', city: 'London', cityAr: 'لندن', country: 'United Kingdom', countryAr: 'المملكة المتحدة', name: 'London Heathrow Airport', nameAr: 'مطار هيثرو لندن', imageUrl: 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=600&q=80' },
+  { code: 'CDG', city: 'Paris', cityAr: 'باريس', country: 'France', countryAr: 'فرنسا', name: 'Charles de Gaulle Airport', nameAr: 'مطار شارل ديغول', imageUrl: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=600&q=80' },
+  { code: 'ORY', city: 'Paris', cityAr: 'باريس', country: 'France', countryAr: 'فرنسا', name: 'Paris Orly Airport', nameAr: 'مطار باريس أورلي', imageUrl: 'https://images.unsplash.com/photo-1499856871958-5b9627545d1a?auto=format&fit=crop&w=600&q=80' },
+  { code: 'BCN', city: 'Barcelona', cityAr: 'برشلونة', country: 'Spain', countryAr: 'إسبانيا', name: 'Barcelona-El Prat Airport', nameAr: 'مطار برشلونة الدولي', imageUrl: 'https://images.unsplash.com/photo-1583422409516-2895a77efded?auto=format&fit=crop&w=600&q=80' },
+  { code: 'MAD', city: 'Madrid', cityAr: 'مدريد', country: 'Spain', countryAr: 'إسبانيا', name: 'Adolfo Suárez Madrid-Barajas', nameAr: 'مطار مدريد باراخاس', imageUrl: 'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=600&q=80' },
 ];
+
+export const DEFAULT_AIRPORT_IMAGE =
+  'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=600&q=80';
+
+/**
+ * Returns the backend-provided airport image if present, otherwise looks up
+ * the airport in AIRPORTS_CATALOG and falls back to DEFAULT_AIRPORT_IMAGE.
+ */
+export function getAirportImage(code, apiImageUrl) {
+  if (apiImageUrl && typeof apiImageUrl === 'string' && apiImageUrl.trim()) {
+    return apiImageUrl;
+  }
+  const normalized = (code || '').trim().toUpperCase();
+  const match = AIRPORTS_CATALOG.find((a) => a.code === normalized);
+  return match?.imageUrl || DEFAULT_AIRPORT_IMAGE;
+}
+
+export function getAirportInfo(code) {
+  const normalized = (code || '').trim().toUpperCase();
+  return (
+    AIRPORTS_CATALOG.find((a) => a.code === normalized) || {
+      code: normalized || '---',
+      city: normalized || 'Unknown',
+      cityAr: normalized || 'غير معروف',
+      country: '',
+      countryAr: '',
+      name: normalized ? `${normalized} Airport` : 'Airport',
+      nameAr: normalized ? `مطار ${normalized}` : 'مطار',
+      imageUrl: DEFAULT_AIRPORT_IMAGE,
+    }
+  );
+}
 
 export const AIRLINES_META = [
   { code: 'SV', name: 'Saudia', nameAr: 'الخطوط السعودية', color: '#006b3f' },
@@ -214,6 +246,8 @@ export function generateMockFlights({
       flightNumber: tpl.flightNumber,
       origin,
       destination,
+      originImageUrl: getAirportImage(origin),
+      destinationImageUrl: getAirportImage(destination),
       departureDate,
       returnDate: tripType === 'round' ? returnDate : null,
       tripType,

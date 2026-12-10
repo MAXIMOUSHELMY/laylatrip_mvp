@@ -10,8 +10,9 @@ import {
   reconcileBooking,
 } from '../../services/api';
 import authService from '../../services/authService';
+import { getAirportImage, getAirportInfo } from '../../constants/flightsData';
 
-function parseItineraryTitle(booking, isAr) {
+function parseItineraryData(booking) {
   let parsed = booking?.itinerary;
   if (typeof parsed === 'string') {
     try {
@@ -20,7 +21,45 @@ function parseItineraryTitle(booking, isAr) {
       parsed = null;
     }
   }
-  if (parsed && typeof parsed === 'object') {
+  return parsed && typeof parsed === 'object' ? parsed : null;
+}
+
+function extractFlightAirports(booking) {
+  const parsed = parseItineraryData(booking);
+  let origin = parsed?.origin || parsed?.from || '';
+  let destination = parsed?.destination || parsed?.to || '';
+  if ((!origin || !destination) && typeof parsed?.route === 'string') {
+    const codes = parsed.route.match(/\b[A-Z]{3}\b/g);
+    if (codes && codes.length >= 2) {
+      origin = origin || codes[0];
+      destination = destination || codes[codes.length - 1];
+    }
+  }
+  if (Array.isArray(parsed?.segments) && parsed.segments.length > 0) {
+    origin = origin || parsed.segments[0]?.origin || '';
+    destination = destination || parsed.segments[parsed.segments.length - 1]?.destination || '';
+  }
+  return {
+    origin: origin || 'RUH',
+    destination: destination || 'DXB',
+    originImageUrl:
+      parsed?.originImageUrl ||
+      parsed?.airportImageUrl ||
+      booking?.originImageUrl ||
+      booking?.imageUrl ||
+      null,
+    destinationImageUrl:
+      parsed?.destinationImageUrl ||
+      parsed?.imageUrl ||
+      booking?.destinationImageUrl ||
+      booking?.imageUrl ||
+      null,
+  };
+}
+
+function parseItineraryTitle(booking, isAr) {
+  const parsed = parseItineraryData(booking);
+  if (parsed) {
     if (parsed.route) return parsed.route;
     if (parsed.hotelName || parsed.hotel) return parsed.hotelName || parsed.hotel;
     if (parsed.origin && parsed.destination) return `${parsed.origin} → ${parsed.destination}`;
@@ -292,17 +331,41 @@ export default function ManageBookingPage() {
                 </p>
               ) : (
                 <div className="grid gap-4">
-                  {flightOrders.filter(filterByQuery).map((order) => (
+                  {flightOrders.filter(filterByQuery).map((order) => {
+                    const ap = extractFlightAirports(order);
+                    const origInfo = getAirportInfo(ap.origin);
+                    const destInfo = getAirportInfo(ap.destination);
+                    return (
                     <div
                       key={order.id}
-                      className="bg-white rounded-2xl border border-outline-variant/30 p-5 flex flex-wrap items-center justify-between gap-4"
+                      className="bg-white rounded-2xl border border-outline-variant/30 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
                     >
-                      <div>
-                        <div className="font-bold text-base">{parseItineraryTitle(order, isAr)}</div>
-                        <div className="text-xs text-on-surface-variant mt-1">
-                          Ref: {order.confirmationReference || order.id} • Status: {order.status}
-                          {order.paymentStatus ? ` • Payment: ${order.paymentStatus}` : ''}
-                          {order.simulatedPayment ? (isAr ? ' (دفع تجريبي)' : ' (Simulated)') : ''}
+                      <div className="flex items-center gap-4 min-w-0">
+                        {/* Origin & Destination Airport Thumbnails */}
+                        <div className="flex items-center -space-x-2 rtl:space-x-reverse shrink-0">
+                          <img
+                            src={getAirportImage(ap.origin, ap.originImageUrl)}
+                            alt={ap.origin}
+                            title={isAr ? origInfo.nameAr : origInfo.name}
+                            className="w-12 h-12 rounded-xl object-cover border-2 border-white shadow-sm"
+                          />
+                          <img
+                            src={getAirportImage(ap.destination, ap.destinationImageUrl)}
+                            alt={ap.destination}
+                            title={isAr ? destInfo.nameAr : destInfo.name}
+                            className="w-12 h-12 rounded-xl object-cover border-2 border-white shadow-sm"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-base truncate">{parseItineraryTitle(order, isAr)}</div>
+                          <div className="text-[11px] text-on-surface-variant truncate">
+                            {isAr ? origInfo.nameAr : origInfo.name} → {isAr ? destInfo.nameAr : destInfo.name}
+                          </div>
+                          <div className="text-xs text-on-surface-variant mt-0.5">
+                            Ref: {order.confirmationReference || order.id} • Status: {order.status}
+                            {order.paymentStatus ? ` • Payment: ${order.paymentStatus}` : ''}
+                            {order.simulatedPayment ? (isAr ? ' (دفع تجريبي)' : ' (Simulated)') : ''}
+                          </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-4">
@@ -331,7 +394,8 @@ export default function ManageBookingPage() {
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

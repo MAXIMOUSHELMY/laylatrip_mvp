@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
-import { AIRPORTS_CATALOG, generateMockFlights } from '../../constants/flightsData';
+import { AIRPORTS_CATALOG, generateMockFlights, getAirportImage, getAirportInfo } from '../../constants/flightsData';
 import { searchFlights } from '../../services/api';
+import { useClickOutside } from '../../hooks/useClickOutside';
 
 const futureIso = (days) => {
   const d = new Date();
@@ -46,9 +47,10 @@ export default function FlightResultsPage() {
   const [departureDate, setDepartureDate] = useState(initialState.departureDate || futureIso(14));
   const returnDate = initialState.returnDate !== undefined ? initialState.returnDate || '' : futureIso(18);
   const tripType = initialState.tripType || 'round';
+  const multiLegs = Array.isArray(initialState.legs) && initialState.legs.length >= 2 ? initialState.legs : null;
   const [cabinClass, setCabinClass] = useState(initialState.cabinClass || 'Economy');
-  const [adults, setAdults] = useState(initialState.guests?.adults || 2);
-  const children = initialState.guests?.children || 1;
+  const [adults, setAdults] = useState(initialState.guests?.adults ?? 1);
+  const children = initialState.guests?.children ?? 0;
 
   const [allFlights, setAllFlights] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -63,9 +65,34 @@ export default function FlightResultsPage() {
   const [useAmPm, setUseAmPm] = useState(true);
   const [sortBy, setSortBy] = useState('cheapest'); // cheapest | best | shortest
 
-  // Modals
+  // Modals & airport pickers
   const [fareModalFlight, setFareModalFlight] = useState(null);
   const [detailsModalFlight, setDetailsModalFlight] = useState(null);
+  const [showFromDropdown, setShowFromDropdown] = useState(false);
+  const [showToDropdown, setShowToDropdown] = useState(false);
+  const [fromQuery, setFromQuery] = useState('');
+  const [toQuery, setToQuery] = useState('');
+  const fromPickerRef = useRef(null);
+  const toPickerRef = useRef(null);
+  useClickOutside(fromPickerRef, () => setShowFromDropdown(false));
+  useClickOutside(toPickerRef, () => setShowToDropdown(false));
+
+  const filterAirports = (q) => {
+    const query = q.trim().toLowerCase();
+    if (!query) return AIRPORTS_CATALOG;
+    return AIRPORTS_CATALOG.filter(
+      (a) =>
+        a.code.toLowerCase().includes(query) ||
+        a.city.toLowerCase().includes(query) ||
+        a.cityAr.includes(q.trim()) ||
+        a.name.toLowerCase().includes(query) ||
+        a.nameAr.includes(q.trim()) ||
+        a.country.toLowerCase().includes(query)
+    );
+  };
+
+  const originInfo = getAirportInfo(origin);
+  const destinationInfo = getAirportInfo(destination);
 
   const loadFlights = async () => {
     setLoading(true);
@@ -78,7 +105,7 @@ export default function FlightResultsPage() {
       adults,
       children,
       cabin: cabinClass,
-    });
+    }).map((f) => (multiLegs ? { ...f, multiLegs } : f));
 
     try {
       const cabinMap = {
@@ -120,6 +147,9 @@ export default function FlightResultsPage() {
             flightNumber: firstOut.flightNumber || 'LT 101',
             origin: o.origin || origin,
             destination: o.destination || destination,
+            originImageUrl: getAirportImage(o.origin || origin, o.originImageUrl || firstOut.originImageUrl || o.airportImageUrl),
+            destinationImageUrl: getAirportImage(o.destination || destination, o.destinationImageUrl || lastOut.destinationImageUrl || o.imageUrl),
+            multiLegs,
             departureDate,
             returnDate: tripType === 'round' ? returnDate : null,
             tripType,
@@ -274,41 +304,159 @@ export default function FlightResultsPage() {
       <div className="bg-[#0b2347] text-white pt-28 pb-6 shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-white text-on-surface rounded-2xl p-3 sm:p-4 shadow-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
-            <div className="lg:col-span-3">
-              <label className="text-[10px] uppercase font-bold text-on-surface-variant block">
-                {isAr ? 'من' : 'From'}
-              </label>
-              <select
-                value={origin}
-                onChange={(e) => setOrigin(e.target.value)}
-                className="w-full font-bold text-sm bg-transparent focus:outline-none"
+            {/* From Airport Picker */}
+            <div className="lg:col-span-3 relative" ref={fromPickerRef}>
+              <div
+                onClick={() => {
+                  setShowFromDropdown((v) => !v);
+                  setShowToDropdown(false);
+                  setFromQuery('');
+                }}
+                className="border border-outline-variant/60 rounded-xl px-3 py-2 hover:border-primary/60 transition-colors cursor-pointer bg-surface-container-lowest"
               >
-                {AIRPORTS_CATALOG.map((ap) => (
-                  <option key={ap.code} value={ap.code}>
-                    {ap.code} · {isAr ? ap.cityAr : ap.city}
-                  </option>
-                ))}
-              </select>
+                <label className="text-[10px] uppercase font-bold text-on-surface-variant block cursor-pointer">
+                  {isAr ? 'من' : 'From'}
+                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-on-surface truncate">
+                      {isAr ? originInfo.cityAr : originInfo.city} ({origin})
+                    </p>
+                    <p className="text-[11px] text-on-surface-variant truncate">
+                      {isAr ? originInfo.nameAr : originInfo.name}
+                    </p>
+                  </div>
+                  <span className="material-symbols-outlined text-base text-on-surface-variant shrink-0">expand_more</span>
+                </div>
+              </div>
+
+              {showFromDropdown && (
+                <div className="absolute left-0 right-0 sm:w-80 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-outline-variant/40 z-50 overflow-hidden">
+                  <div className="p-2.5 border-b border-outline-variant/20">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={fromQuery}
+                      onChange={(e) => setFromQuery(e.target.value)}
+                      placeholder={isAr ? 'ابحث بالمدينة، المطار أو الكود (RUH)...' : 'Search city, airport or IATA code...'}
+                      className="w-full px-3 py-2 text-xs rounded-xl bg-surface-container-low border border-outline-variant/30 focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div className="max-h-64 overflow-y-auto divide-y divide-outline-variant/10">
+                    {filterAirports(fromQuery).map((ap) => (
+                      <button
+                        key={ap.code}
+                        type="button"
+                        onClick={() => {
+                          setOrigin(ap.code);
+                          setShowFromDropdown(false);
+                        }}
+                        className="w-full text-start px-3.5 py-2.5 hover:bg-primary/5 flex items-center justify-between gap-2.5 transition-colors"
+                      >
+                        <img src={ap.imageUrl} alt={ap.code} className="w-9 h-9 rounded-lg object-cover shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-on-surface truncate">
+                            {isAr ? ap.cityAr : ap.city}, {isAr ? ap.countryAr : ap.country}
+                          </p>
+                          <p className="text-[11px] text-on-surface-variant truncate">
+                            {isAr ? ap.nameAr : ap.name}
+                          </p>
+                        </div>
+                        <span className="shrink-0 px-2 py-0.5 rounded-md bg-primary/10 text-primary font-mono text-xs font-bold">
+                          {ap.code}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="lg:col-span-3">
-              <label className="text-[10px] uppercase font-bold text-on-surface-variant block">
-                {isAr ? 'إلى' : 'To'}
-              </label>
-              <select
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                className="w-full font-bold text-sm bg-transparent focus:outline-none"
+            {/* Swap */}
+            <div className="hidden lg:flex lg:col-span-1 justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  const prevOrigin = origin;
+                  setOrigin(destination);
+                  setDestination(prevOrigin);
+                }}
+                aria-label={isAr ? 'تبديل المطارات' : 'Swap airports'}
+                className="w-9 h-9 rounded-full border border-outline-variant hover:bg-primary hover:text-white hover:border-primary text-on-surface-variant flex items-center justify-center transition-colors"
               >
-                {AIRPORTS_CATALOG.map((ap) => (
-                  <option key={ap.code} value={ap.code}>
-                    {ap.code} · {isAr ? ap.cityAr : ap.city}
-                  </option>
-                ))}
-              </select>
+                <span className="material-symbols-outlined text-lg rtl-flip">swap_horiz</span>
+              </button>
             </div>
 
-            <div className="lg:col-span-2">
+            {/* To Airport Picker */}
+            <div className="lg:col-span-3 relative" ref={toPickerRef}>
+              <div
+                onClick={() => {
+                  setShowToDropdown((v) => !v);
+                  setShowFromDropdown(false);
+                  setToQuery('');
+                }}
+                className="border border-outline-variant/60 rounded-xl px-3 py-2 hover:border-primary/60 transition-colors cursor-pointer bg-surface-container-lowest"
+              >
+                <label className="text-[10px] uppercase font-bold text-on-surface-variant block cursor-pointer">
+                  {isAr ? 'إلى' : 'To'}
+                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-on-surface truncate">
+                      {isAr ? destinationInfo.cityAr : destinationInfo.city} ({destination})
+                    </p>
+                    <p className="text-[11px] text-on-surface-variant truncate">
+                      {isAr ? destinationInfo.nameAr : destinationInfo.name}
+                    </p>
+                  </div>
+                  <span className="material-symbols-outlined text-base text-on-surface-variant shrink-0">expand_more</span>
+                </div>
+              </div>
+
+              {showToDropdown && (
+                <div className="absolute left-0 right-0 sm:w-80 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-outline-variant/40 z-50 overflow-hidden">
+                  <div className="p-2.5 border-b border-outline-variant/20">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={toQuery}
+                      onChange={(e) => setToQuery(e.target.value)}
+                      placeholder={isAr ? 'ابحث بالمدينة، المطار أو الكود (DXB)...' : 'Search city, airport or IATA code...'}
+                      className="w-full px-3 py-2 text-xs rounded-xl bg-surface-container-low border border-outline-variant/30 focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div className="max-h-64 overflow-y-auto divide-y divide-outline-variant/10">
+                    {filterAirports(toQuery).map((ap) => (
+                      <button
+                        key={ap.code}
+                        type="button"
+                        onClick={() => {
+                          setDestination(ap.code);
+                          setShowToDropdown(false);
+                        }}
+                        className="w-full text-start px-3.5 py-2.5 hover:bg-primary/5 flex items-center justify-between gap-2.5 transition-colors"
+                      >
+                        <img src={ap.imageUrl} alt={ap.code} className="w-9 h-9 rounded-lg object-cover shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-on-surface truncate">
+                            {isAr ? ap.cityAr : ap.city}, {isAr ? ap.countryAr : ap.country}
+                          </p>
+                          <p className="text-[11px] text-on-surface-variant truncate">
+                            {isAr ? ap.nameAr : ap.name}
+                          </p>
+                        </div>
+                        <span className="shrink-0 px-2 py-0.5 rounded-md bg-primary/10 text-primary font-mono text-xs font-bold">
+                          {ap.code}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-2 border border-outline-variant/60 rounded-xl px-3 py-2">
               <label className="text-[10px] uppercase font-bold text-on-surface-variant block">
                 {isAr ? 'المغادرة' : 'Departure'}
               </label>
@@ -320,7 +468,7 @@ export default function FlightResultsPage() {
               />
             </div>
 
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 border border-outline-variant/60 rounded-xl px-3 py-2">
               <label className="text-[10px] uppercase font-bold text-on-surface-variant block">
                 {isAr ? 'الركاب والدرجة' : 'Travelers'}
               </label>
@@ -333,7 +481,7 @@ export default function FlightResultsPage() {
                   onChange={(e) => setAdults(Math.max(1, Number(e.target.value) || 1))}
                   className="w-10 border border-outline-variant/40 rounded px-1 py-0.5 text-center"
                 />
-                <span>{isAr ? 'بالغ' : 'Adt'}</span>
+                <span>{isAr ? 'بالغ' : adults === 1 ? 'Adt' : 'Adts'}</span>
                 <select
                   value={cabinClass}
                   onChange={(e) => setCabinClass(e.target.value)}
@@ -346,14 +494,13 @@ export default function FlightResultsPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-2 flex justify-end">
+            <div className="lg:col-span-1 flex justify-end">
               <button
                 type="button"
                 onClick={loadFlights}
-                className="w-full py-3 px-4 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-sm transition-colors flex items-center justify-center gap-1.5"
+                className="w-full py-3.5 px-3 rounded-xl bg-primary hover:bg-primary-container text-white font-bold text-sm transition-colors flex items-center justify-center gap-1"
               >
                 <span className="material-symbols-outlined text-lg">search</span>
-                {isAr ? 'بحث' : 'Search'}
               </button>
             </div>
           </div>
@@ -604,17 +751,55 @@ export default function FlightResultsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-12">
                       {/* Legs Section */}
                       <div className="md:col-span-9 p-5 space-y-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {cheapestFlight?.id === flight.id && (
-                            <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">
-                              {isAr ? 'الأرخص' : 'Cheapest'}
-                            </span>
-                          )}
-                          {shortestFlight?.id === flight.id && (
-                            <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-primary text-[11px] font-bold">
-                              {isAr ? 'الأسرع' : 'Shortest'}
-                            </span>
-                          )}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {cheapestFlight?.id === flight.id && (
+                              <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">
+                                {isAr ? 'الأرخص' : 'Cheapest'}
+                              </span>
+                            )}
+                            {shortestFlight?.id === flight.id && (
+                              <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-primary text-[11px] font-bold">
+                                {isAr ? 'الأسرع' : 'Shortest'}
+                              </span>
+                            )}
+                            {flight.multiLegs && (
+                              <span className="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[11px] font-bold">
+                                {isAr ? `متعدد الوجهات (${flight.multiLegs.length} رحلات)` : `Multi-City (${flight.multiLegs.length} flights)`}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Airport Thumbnails */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 bg-surface-container-low rounded-lg px-2 py-1">
+                              <img
+                                src={getAirportImage(flight.origin, flight.originImageUrl)}
+                                alt={flight.origin}
+                                className="w-6 h-6 rounded object-cover"
+                              />
+                              <span className="text-[11px] font-bold text-on-surface">
+                                {isAr ? getAirportInfo(flight.origin).cityAr : getAirportInfo(flight.origin).city}
+                              </span>
+                              <span className="text-[10px] font-mono font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                                {flight.origin}
+                              </span>
+                            </div>
+                            <span className="text-xs text-on-surface-variant">→</span>
+                            <div className="flex items-center gap-1.5 bg-surface-container-low rounded-lg px-2 py-1">
+                              <img
+                                src={getAirportImage(flight.destination, flight.destinationImageUrl)}
+                                alt={flight.destination}
+                                className="w-6 h-6 rounded object-cover"
+                              />
+                              <span className="text-[11px] font-bold text-on-surface">
+                                {isAr ? getAirportInfo(flight.destination).cityAr : getAirportInfo(flight.destination).city}
+                              </span>
+                              <span className="text-[10px] font-mono font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                                {flight.destination}
+                              </span>
+                            </div>
+                          </div>
                         </div>
 
                         {/* Departure Leg */}
@@ -634,12 +819,15 @@ export default function FlightResultsPage() {
                             </div>
                           </div>
 
-                          <div className="col-span-5 flex items-center justify-between text-center">
-                            <div>
+                          <div className="col-span-5 flex items-center justify-between text-center gap-2">
+                            <div className="min-w-0">
                               <p className="font-manrope font-extrabold text-base">
                                 {formatTime(flight.depTime24, useAmPm)}
                               </p>
-                              <p className="text-xs font-bold text-on-surface-variant">{flight.origin}</p>
+                              <p className="text-xs font-bold text-on-surface">{flight.origin}</p>
+                              <p className="text-[10px] text-on-surface-variant truncate max-w-[110px]">
+                                {isAr ? getAirportInfo(flight.origin).nameAr : getAirportInfo(flight.origin).name}
+                              </p>
                             </div>
                             <div className="px-2 flex-1">
                               <p className="text-[10px] font-semibold text-primary">
@@ -654,14 +842,17 @@ export default function FlightResultsPage() {
                                 {formatDuration(flight.durationMins, isAr)}
                               </p>
                             </div>
-                            <div>
+                            <div className="min-w-0">
                               <p className="font-manrope font-extrabold text-base">
                                 {formatTime(flight.arrTime24, useAmPm)}
                                 {flight.arrDayOffset > 0 && (
                                   <sup className="text-[10px] text-rose-500 ml-0.5">+{flight.arrDayOffset}</sup>
                                 )}
                               </p>
-                              <p className="text-xs font-bold text-on-surface-variant">{flight.destination}</p>
+                              <p className="text-xs font-bold text-on-surface">{flight.destination}</p>
+                              <p className="text-[10px] text-on-surface-variant truncate max-w-[110px]">
+                                {isAr ? getAirportInfo(flight.destination).nameAr : getAirportInfo(flight.destination).name}
+                              </p>
                             </div>
                           </div>
 
@@ -858,6 +1049,36 @@ export default function FlightResultsPage() {
               >
                 <span className="material-symbols-outlined">close</span>
               </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                {
+                  code: detailsModalFlight.origin,
+                  img: getAirportImage(detailsModalFlight.origin, detailsModalFlight.originImageUrl),
+                  label: isAr ? 'مطار المغادرة' : 'Departure Airport',
+                },
+                {
+                  code: detailsModalFlight.destination,
+                  img: getAirportImage(detailsModalFlight.destination, detailsModalFlight.destinationImageUrl),
+                  label: isAr ? 'مطار الوصول' : 'Arrival Airport',
+                },
+              ].map((ap) => {
+                const info = getAirportInfo(ap.code);
+                return (
+                  <div key={ap.code} className="rounded-2xl overflow-hidden border border-outline-variant/30 bg-surface-container-low">
+                    <img src={ap.img} alt={ap.code} className="w-full h-24 object-cover" />
+                    <div className="p-2.5">
+                      <span className="text-[10px] font-semibold text-primary uppercase block">{ap.label}</span>
+                      <p className="text-xs font-bold text-on-surface truncate">
+                        {isAr ? info.cityAr : info.city} ({ap.code})
+                      </p>
+                      <p className="text-[10px] text-on-surface-variant truncate">
+                        {isAr ? info.nameAr : info.name}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <div className="bg-surface-container-low rounded-2xl p-4 text-sm space-y-2">
               <p className="font-bold">

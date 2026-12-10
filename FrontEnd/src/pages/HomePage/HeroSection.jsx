@@ -41,16 +41,6 @@ export const HeroSection = () => {
         <p className="text-center text-white/80 text-base sm:text-lg max-w-2xl mx-auto mb-8 leading-relaxed">
           {t('hero.subtitle')}
         </p>
-
-        {/* Promo Banner */}
-        <div className="flex justify-center">
-          <div className="inline-flex items-center gap-3 bg-gradient-to-r from-amber-500/90 to-orange-500/90 backdrop-blur-sm rounded-xl px-5 py-3 text-white text-sm font-medium animate-pulse-gentle">
-            <span className="material-symbols-outlined text-lg">local_offer</span>
-            <span>
-              <strong>{t('hero.offerTitle')}</strong> {t('hero.offerDesc')}
-            </span>
-          </div>
-        </div>
       </div>
     </section>
   );

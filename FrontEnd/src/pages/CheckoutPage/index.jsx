@@ -3,7 +3,7 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
-import { AIRPORTS_CATALOG } from '../../constants/flightsData';
+import { AIRPORTS_CATALOG, getAirportImage, getAirportInfo } from '../../constants/flightsData';
 import {
   revalidateFlightOffer,
   priceFlightBooking,
@@ -731,8 +731,34 @@ export default function CheckoutPage() {
             {/* Success Overlay Modal */}
             {paymentSuccess && (
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-                <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center space-y-4 shadow-2xl">
-                  <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-3xl">
+                <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 shadow-2xl">
+                  <div className="grid grid-cols-2 gap-2 rounded-2xl overflow-hidden">
+                    <div className="relative h-24">
+                      <img
+                        src={getAirportImage(flight.origin, flight.originImageUrl)}
+                        alt={flight.origin}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent flex items-end p-2">
+                        <span className="text-white text-[11px] font-bold">
+                          {getCity(flight.origin)} ({flight.origin})
+                        </span>
+                      </div>
+                    </div>
+                    <div className="relative h-24">
+                      <img
+                        src={getAirportImage(flight.destination, flight.destinationImageUrl)}
+                        alt={flight.destination}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent flex items-end p-2">
+                        <span className="text-white text-[11px] font-bold">
+                          {getCity(flight.destination)} ({flight.destination})
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-2xl">
                     ✓
                   </div>
                   <h3 className="font-bold text-2xl text-[#0c1a30]">{isAr ? 'تم تأكيد حجزك بنجاح!' : 'Booking Confirmed!'}</h3>
@@ -757,8 +783,41 @@ export default function CheckoutPage() {
             <div className="bg-white rounded-2xl p-5 border border-[#e2e5eb] shadow-sm space-y-4">
               <h3 className="font-bold text-sm text-[#0c1a30] border-b border-gray-100 pb-3 flex items-center justify-between">
                 <span>{isAr ? 'ملخص الرحلة' : 'Flight summary'}</span>
-                <span className="text-xs text-[#008095] font-semibold">{flight.tripType === 'round' ? (isAr ? 'ذهاب وعودة' : 'Round-trip') : (isAr ? 'ذهاب فقط' : 'One-way')}</span>
+                <span className="text-xs text-[#008095] font-semibold">
+                  {flight.tripType === 'multi'
+                    ? isAr ? 'متعدد الوجهات' : 'Multi-city'
+                    : flight.tripType === 'round'
+                    ? isAr ? 'ذهاب وعودة' : 'Round-trip'
+                    : isAr ? 'ذهاب فقط' : 'One-way'}
+                </span>
               </h3>
+
+              {/* Airport Visual Preview */}
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { code: flight.origin, img: flight.originImageUrl },
+                  { code: flight.destination, img: flight.destinationImageUrl },
+                ].map((ap) => {
+                  const info = getAirportInfo(ap.code);
+                  return (
+                    <div key={ap.code} className="relative h-20 rounded-xl overflow-hidden border border-gray-100">
+                      <img
+                        src={getAirportImage(ap.code, ap.img)}
+                        alt={ap.code}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent flex flex-col justify-end p-2">
+                        <span className="text-white text-[11px] font-bold leading-tight">
+                          {isAr ? info.cityAr : info.city} ({ap.code})
+                        </span>
+                        <span className="text-white/80 text-[9px] truncate">
+                          {isAr ? info.nameAr : info.name}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
 
               {/* Departure Leg */}
               <div className="space-y-1.5 text-xs">

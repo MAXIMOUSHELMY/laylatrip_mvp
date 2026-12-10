@@ -47,8 +47,8 @@ export const CURRENCIES = [
 
 /** Navigation links for the main header */
 export const NAV_LINKS = [
-  { key: 'flights', label: 'Flights', href: '/flights', active: true, badge: '-20%' },
-  { key: 'hotels', label: 'Hotels', href: '/hotels', badge: '-20%' },
+  { key: 'flights', label: 'Flights', href: '/flights', active: true },
+  { key: 'hotels', label: 'Hotels', href: '/hotels' },
   { key: 'transfers', label: 'Transfers', href: '/transfers' },
   { key: 'activities', label: 'Activities', href: '/activities' },
   { key: 'cruises', label: 'Cruises', href: '/cruises' },
@@ -150,10 +150,11 @@ export const SERVICE_PILLARS = [
 
 /** Deal filter options */
 export const DEAL_FILTERS = [
-  { id: 'all', label: 'All Hot Deals' },
-  { id: 'flights', label: 'Flights (-30%)' },
-  { id: 'luxury', label: 'Luxury Hotels' },
-  { id: 'gcc', label: 'GCC Escapes' },
+  { id: 'all', label: 'All Offers', labelAr: 'جميع العروض', labelHi: 'सभी ऑफ़र' },
+  { id: 'flights', label: 'Flight Deals', labelAr: 'عروض الطيران', labelHi: 'फ़्लाइट डील्स' },
+  { id: 'hotels', label: 'Hotel Stays', labelAr: 'إقامات الفنادق', labelHi: 'होटल स्टे' },
+  { id: 'packages', label: 'Holiday Packages', labelAr: 'باقات العطلات', labelHi: 'हॉलिडे पैकेज' },
+  { id: 'gcc', label: 'GCC & Regional', labelAr: 'الخليج والمنطقة', labelHi: 'जीसीसी और क्षेत्रीय' },
 ];
 
 /** Route filter tabs */

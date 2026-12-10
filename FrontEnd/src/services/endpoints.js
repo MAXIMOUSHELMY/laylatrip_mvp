@@ -14,6 +14,10 @@ export const ENDPOINTS = {
     VERIFY_CONFIRM: '/account/verification/confirm',
     PASSWORD_RESET_REQUEST: '/auth/password-reset/request',
     PASSWORD_RESET_CONFIRM: '/auth/password-reset/confirm',
+    GOOGLE_OAUTH: '/auth/oauth/google',
+    GOOGLE_CALLBACK: '/auth/oauth/google/callback',
+    APPLE_OAUTH: '/auth/oauth/apple',
+    APPLE_CALLBACK: '/auth/oauth/apple/callback',
   },
   FLIGHTS: {
     SEARCH: '/flights/search',
