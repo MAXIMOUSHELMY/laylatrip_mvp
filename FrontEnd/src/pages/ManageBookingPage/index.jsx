@@ -60,7 +60,8 @@ function extractFlightAirports(booking) {
 function parseItineraryTitle(booking, isAr) {
   const parsed = parseItineraryData(booking);
   if (parsed) {
-    if (parsed.route) return parsed.route;
+    if (parsed.route && !/King Khalid.*King Khalid/.test(parsed.route)) return parsed.route;
+    const a=extractFlightAirports(booking); if(a.origin&&a.destination) return `${a.origin} → ${a.destination}`;
     if (parsed.hotelName || parsed.hotel) return parsed.hotelName || parsed.hotel;
     if (parsed.origin && parsed.destination) return `${parsed.origin} → ${parsed.destination}`;
     if (parsed.city) return parsed.city;

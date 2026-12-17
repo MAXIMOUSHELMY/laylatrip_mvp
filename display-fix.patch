@@ -1,0 +1,40 @@
+From 7600f14496bd6caf19dbf368394f5ae7922093dc Mon Sep 17 00:00:00 2001
+From: Idris <idris@laylatrip.local>
+Date: Fri, 18 Dec 2026 00:44:08 +0200
+Subject: [PATCH] Fix checkout total and booking route label
+
+---
+ FrontEnd/src/pages/CheckoutPage/index.jsx      | 2 +-
+ FrontEnd/src/pages/ManageBookingPage/index.jsx | 3 ++-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/FrontEnd/src/pages/CheckoutPage/index.jsx b/FrontEnd/src/pages/CheckoutPage/index.jsx
+index 6cc0d03..5d1ada0 100644
+--- a/FrontEnd/src/pages/CheckoutPage/index.jsx
++++ b/FrontEnd/src/pages/CheckoutPage/index.jsx
+@@ -91,7 +91,7 @@ export default function CheckoutPage() {
+ 
+   const { flight, fare } = bookingData;
+   const basePrice = (flight.price || 2549) + (fare?.priceAdd || 0);
+-  const serviceFee = 223.04;
++  const serviceFee = 0;
+   const totalPrice = basePrice + serviceFee;
+ 
+   // Checkout Step (2 = Enter Details, 3 = Payment)
+diff --git a/FrontEnd/src/pages/ManageBookingPage/index.jsx b/FrontEnd/src/pages/ManageBookingPage/index.jsx
+index 39e690b..a61015b 100644
+--- a/FrontEnd/src/pages/ManageBookingPage/index.jsx
++++ b/FrontEnd/src/pages/ManageBookingPage/index.jsx
+@@ -60,7 +60,8 @@ function extractFlightAirports(booking) {
+ function parseItineraryTitle(booking, isAr) {
+   const parsed = parseItineraryData(booking);
+   if (parsed) {
+-    if (parsed.route) return parsed.route;
++    if (parsed.route && !/King Khalid.*King Khalid/.test(parsed.route)) return parsed.route;
++    const a=extractFlightAirports(booking); if(a.origin&&a.destination) return `${a.origin} → ${a.destination}`;
+     if (parsed.hotelName || parsed.hotel) return parsed.hotelName || parsed.hotel;
+     if (parsed.origin && parsed.destination) return `${parsed.origin} → ${parsed.destination}`;
+     if (parsed.city) return parsed.city;
+-- 
+2.43.0
+

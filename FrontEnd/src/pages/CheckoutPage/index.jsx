@@ -91,7 +91,7 @@ export default function CheckoutPage() {
 
   const { flight, fare } = bookingData;
   const basePrice = (flight.price || 2549) + (fare?.priceAdd || 0);
-  const serviceFee = 223.04;
+  const serviceFee = 0;
   const totalPrice = basePrice + serviceFee;
 
   // Checkout Step (2 = Enter Details, 3 = Payment)
