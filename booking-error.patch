@@ -1,0 +1,37 @@
+From f03c8cac29454b4e80ff9029c6ceda7074cc719f Mon Sep 17 00:00:00 2001
+From: Idris <idris@laylatrip.local>
+Date: Thu, 17 Dec 2026 23:57:24 +0200
+Subject: [PATCH] Log and return booking rejection reason
+
+---
+ .../LaylaTrip/exception/GlobalExceptionHandler.java   | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/BackEnd/src/main/java/LaylaTrip/exception/GlobalExceptionHandler.java b/BackEnd/src/main/java/LaylaTrip/exception/GlobalExceptionHandler.java
+index 3c7cf77..1ee0d6d 100644
+--- a/BackEnd/src/main/java/LaylaTrip/exception/GlobalExceptionHandler.java
++++ b/BackEnd/src/main/java/LaylaTrip/exception/GlobalExceptionHandler.java
+@@ -7,9 +7,20 @@ import org.springframework.web.bind.annotation.*;
+ import org.springframework.web.bind.MethodArgumentNotValidException;
+ 
+ import java.time.Instant;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.web.server.ResponseStatusException;
+ 
+ @RestControllerAdvice
+ public class GlobalExceptionHandler {
++    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
++
++    @ExceptionHandler(ResponseStatusException.class)
++    public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
++        log.warn("Request rejected: status={} reason={}", ex.getStatusCode(), ex.getReason());
++        return buildResponse(HttpStatus.valueOf(ex.getStatusCode().value()),
++                ex.getReason() != null ? ex.getReason() : "Request failed");
++    }
+ 
+     @ExceptionHandler(ResourceNotFoundException.class)
+     public ResponseEntity<ErrorResponse> handleNotFound(
+-- 
+2.43.0
+
