@@ -16,8 +16,9 @@ export const SocialAuthButtons = ({ onGoogleClick, onAppleClick }) => {
   const isHi = lang === 'hi';
 
   const [busyProvider, setBusyProvider] = useState(null);
-  const [previewProvider, setPreviewProvider] = useState(null);
-  const [demoEmail, setDemoEmail] = useState('layla.traveler@gmail.com');
+  const [error, setError] = useState('');
+  const googleConfigured = Boolean(process.env.REACT_APP_GOOGLE_CLIENT_ID);
+  const appleConfigured = Boolean(process.env.REACT_APP_APPLE_CLIENT_ID);
 
   const handleSocialClick = async (provider, customHandler) => {
     if (customHandler) {
@@ -33,43 +34,19 @@ export const SocialAuthButtons = ({ onGoogleClick, onAppleClick }) => {
         return;
       }
 
-      const { available } = await authService.checkOAuthBackendAvailable(provider);
-      if (available) {
-        window.location.href = url;
-        return;
-      }
-
-      // Backend OAuth not hosted/reachable yet -> open frontend OAuth preview modal
-      setPreviewProvider(provider);
+      setError(isAr ? 'تسجيل الدخول الاجتماعي غير مفعّل حاليًا' : 'Social sign-in is not configured yet');
     } finally {
       setBusyProvider(null);
     }
   };
 
-  const handleDemoComplete = (withOtp) => {
-    const cleanEmail = (demoEmail || 'layla.traveler@gmail.com').trim();
-    const demoToken = `demo-${previewProvider}-oauth-token`;
-    authService.setToken(demoToken, null);
-    localStorage.setItem('userEmail', cleanEmail);
-    localStorage.setItem(
-      'userFullName',
-      previewProvider === 'apple' ? 'Apple Traveler' : 'Google Traveler'
-    );
-    setPreviewProvider(null);
-
-    if (withOtp) {
-      navigate('/verify-otp', { state: { email: cleanEmail } });
-    } else {
-      navigate('/');
-    }
-  };
 
   return (
     <>
       <div className="flex gap-3 mb-5">
         <button
           type="button"
-          disabled={busyProvider !== null}
+          disabled={busyProvider !== null || !googleConfigured}
           onClick={() => handleSocialClick('google', onGoogleClick)}
           className="flex-1 flex items-center justify-center gap-2 border border-[#c1c6d6] rounded-xl py-2.5 text-xs sm:text-sm font-medium text-[#021c3a] hover:bg-gray-50 transition whitespace-nowrap disabled:opacity-60"
         >
@@ -86,7 +63,7 @@ export const SocialAuthButtons = ({ onGoogleClick, onAppleClick }) => {
           </span>
         </button>
 
-        <button
+        {appleConfigured && (<button
           type="button"
           disabled={busyProvider !== null}
           onClick={() => handleSocialClick('apple', onAppleClick)}
@@ -100,72 +77,10 @@ export const SocialAuthButtons = ({ onGoogleClick, onAppleClick }) => {
               ? isHi ? 'कनेक्ट हो रहा है...' : isAr ? 'جاري الاتصال...' : 'Connecting...'
               : t('auth.continueApple')}
           </span>
-        </button>
+        </button>)}
       </div>
 
-      {/* OAuth Frontend Preview Modal (when backend OAuth is not yet hosted) */}
-      {previewProvider && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-full bg-blue-50 text-[#005ab6] flex items-center justify-center font-bold text-sm">
-                  {previewProvider === 'google' ? 'G' : ''}
-                </span>
-                <h3 className="font-bold text-base text-[#021c3a]">
-                  {previewProvider === 'google'
-                    ? isHi ? 'Google साइन इन (पूर्वावलोकन)' : isAr ? 'تسجيل الدخول عبر جوجل (معاينة الواجهة)' : 'Continue with Google (Frontend Preview)'
-                    : isHi ? 'Apple साइन इन (पूर्वावलोकन)' : isAr ? 'تسجيل الدخول عبر أبل (معاينة الواجهة)' : 'Continue with Apple (Frontend Preview)'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewProvider(null)}
-                className="p-1 rounded-full hover:bg-gray-100 text-gray-500"
-              >
-                <span className="material-symbols-outlined text-xl">close</span>
-              </button>
-            </div>
-
-            <p className="text-xs text-[#414753] leading-relaxed bg-blue-50/70 border border-blue-100 rounded-xl p-3">
-              {isHi
-                ? 'फ्रंटएंड /api/auth/oauth/google और /oauth/callback से जुड़ा है। चूंकि बैकएंड अभी होस्ट नहीं है, आप नीचे दिए गए विकल्प से प्रवाह का परीक्षण कर सकते हैं।'
-                : isAr
-                ? 'الفرونت إند مربوط وجاهز على /api/auth/oauth/google و /oauth/callback. وبما إن الباك إند لسه مش مرفوع، تقدر تجرب المسار بالكامل من هنا:'
-                : 'Frontend OAuth & /oauth/callback are wired. Since the backend OAuth server is not hosted yet, you can preview the complete flow below:'}
-            </p>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#021c3a] mb-1">
-                {isHi ? 'डेमो ईमेल' : isAr ? 'البريد التجريبي' : 'Account Email'}
-              </label>
-              <input
-                type="email"
-                value={demoEmail}
-                onChange={(e) => setDemoEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#c1c6d6] text-sm focus:outline-none focus:border-[#005ab6]"
-              />
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <button
-                type="button"
-                onClick={() => handleDemoComplete(false)}
-                className="w-full py-2.5 rounded-xl bg-[#005ab6] hover:bg-[#004494] text-white text-sm font-bold transition"
-              >
-                {isHi ? 'सीधे साइन इन पूरा करें' : isAr ? 'إتمام الدخول مباشرة (معاينة)' : 'Complete Sign-In Preview'}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDemoComplete(true)}
-                className="w-full py-2.5 rounded-xl border border-[#005ab6] text-[#005ab6] hover:bg-blue-50 text-xs font-bold transition"
-              >
-                {isHi ? 'OTP सत्यापन स्क्रीन के साथ टेस्ट करें' : isAr ? 'تجربة التحويل لصفحة الـ OTP' : 'Test Flow with OTP Verification'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
     </>
   );
 };
