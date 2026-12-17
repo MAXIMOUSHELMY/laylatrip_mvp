@@ -187,12 +187,12 @@ export default function FlightResultsPage() {
         setAllFlights(mapped);
         setDataSource('LIVE');
       } else {
-        setAllFlights(mockList);
-        setDataSource('MOCK');
+        setAllFlights([]);
+        setDataSource('LIVE');
       }
     } catch {
-      setAllFlights(mockList);
-      setDataSource('MOCK');
+      setAllFlights([]);
+      setDataSource('LIVE');
     } finally {
       setLoading(false);
     }

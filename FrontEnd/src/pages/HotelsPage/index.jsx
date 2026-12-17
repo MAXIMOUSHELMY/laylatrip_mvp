@@ -131,11 +131,10 @@ export default function HotelsPage() {
       if (Array.isArray(rawItems) && rawItems.length > 0) {
         setSearchResults(rawItems.map((item) => normalizeBackendHotel(item, params)));
       } else {
-        setSearchResults(filterCatalogLocally(params));
+        setSearchResults([]);
       }
     } catch {
-      // Backend not connected yet — use ERD-aligned local catalog filtering
-      setSearchResults(filterCatalogLocally(params));
+      try { const r=await hotelService.searchHotels({city:params.city,checkIn:params.checkIn,checkOut:params.checkOut,roomsCount:params.roomsCount,guestsCount:params.guestsCount}); const items=Array.isArray(r)?r:r?.hotels||r?.data?.data||r?.data; setSearchResults(Array.isArray(items)?items.map(i=>normalizeBackendHotel(i,params)):[]); } catch { setSearchResults([]); }
     } finally {
       setIsSearching(false);
       setTimeout(() => {
