@@ -30,6 +30,10 @@ class AskLayla {
             Offer IDs are valid only in this turn. For follow-ups, search again with confirmed details before
             comparing. Compare packages only after both searches succeed with matching dates and currency.
             Distinguish empty results from provider errors. Never claim a reservation or a support ticket.
+            Use maxConnections=0 for nonstop requests including مباشر and بدون ترانزيت.
+            For a spending cap, include the confirmed TOTAL budget as a number and ISO currency in extracted.
+            Ask for clarification for nightly or per-person budgets before searching. If there are no matches,
+            ask before relaxing any constraint. Never present a more expensive or connecting alternative unasked.
             Return ONLY a JSON object with text (plain conversational text), language (language tag) and missing
             (array with missing details), and extracted travel intent. Use null for anything unknown; the extracted\n            intent is a candidate for user review. Do not emit links, markup, credentials or identifiers.
             """;
@@ -99,6 +103,8 @@ class AskLayla {
             for(var message:history) input.add(chat(message.role,message.text));
             input.add(chat("user",safe));
             var evidence=new TravelTools.Evidence();
+            for (var previous:history) if ("user".equals(previous.role)) evidence.limits.accept(previous.text);
+            evidence.limits.accept(safe);
             var definitions=tools.definitions();
             String answer=null;
             for(int round=0;round<5;round++) {
@@ -162,7 +168,44 @@ class AskLayla {
                     || !node.path("missing").isArray()) throw unavailable();
             var missing=node.path("missing").valueStream().filter(JsonNode::isTextual)
                     .map(n->filter(n.asText())).map(s->s.substring(0,Math.min(120,s.length()))).limit(10).toList();
-            return new Turn(text,lang,missing,List.copyOf(evidence.offers),List.copyOf(evidence.comparisons),List.copyOf(evidence.verifications),safeIntent(node.path("extracted")),model.source(),"PLAIN_TEXT");
+            var intent=safeIntent(node.path("extracted"));
+            var limits=evidence.limits;
+            if (limits.maximum==null && !limits.cleared && intent.has("budget")
+                    && intent.path("currency").asText().matches("[A-Za-z]{3}")) {
+                limits.maximum=intent.path("budget").decimalValue();
+                limits.currency=intent.path("currency").asText().toUpperCase(Locale.ROOT);
+            }
+            var offers=evidence.offers;
+            boolean hadOffers=!offers.isEmpty();
+            offers.removeIf(o -> !limits.fits(o.amount(),o.currency()));
+            if (limits.maximum!=null && LaylaTrip.provider.ProviderMoney.fitsOfferStorage(limits.maximum,limits.currency)
+                    && offers.stream().anyMatch(o -> o.type().equals("FLIGHT"))
+                    && offers.stream().anyMatch(o -> o.type().equals("HOTEL"))) {
+                evidence.comparisons.clear();
+                evidence.comparisons.add(TravelTools.compare(offers,limits.maximum,limits.currency));
+            }
+            if (!evidence.comparisons.isEmpty()) {
+                Set<String> included=new HashSet<>();
+                for (var comparison:evidence.comparisons) {
+                    for (var option:Arrays.asList(comparison.bestValue(),comparison.comfort())) {
+                        if (option!=null && !option.overBudget()) {
+                            included.add(option.hotel());
+                            included.add(option.flight());
+                        }
+                    }
+                }
+                offers.removeIf(o -> !included.contains(o.id()));
+            }
+            if (evidence.searched && offers.isEmpty() && (limits.direct || limits.maximum!=null)
+                    && (hadOffers || !evidence.comparisons.isEmpty() || missing.isEmpty())) {
+                text=switch (lang.split("-")[0].toLowerCase(Locale.ROOT)) {
+                    case "ar" -> "ملقيتش عروض أقدر أأكد إنها مطابقة لشروطك. تحب نغيّر التواريخ أو نعدّل شرط؟";
+                    case "hi" -> "शर्तों से मेल खाते ऑफ़र की पुष्टि नहीं हुई। तारीख या शर्त बदलें?";
+                    default -> "I couldn't confirm a match for your filters. Change dates or adjust a filter?";
+                };
+            }
+            return new Turn(text,lang,missing,List.copyOf(offers),List.copyOf(evidence.comparisons),
+                    List.copyOf(evidence.verifications),intent,model.source(),"PLAIN_TEXT");
         } catch (RuntimeException ex) { throw unavailable(); }
     }
 
