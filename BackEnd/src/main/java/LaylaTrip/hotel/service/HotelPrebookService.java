@@ -178,6 +178,7 @@ public class HotelPrebookService {
                         "Hotel offer unavailable");
             }
 
+            System.err.println("LiteAPI prebook failed: HTTP " + ex.getStatusCode().value() + " " + ex.getResponseBodyAsString());
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "LiteAPI prebook failed");

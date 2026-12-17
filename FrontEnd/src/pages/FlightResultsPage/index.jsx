@@ -109,10 +109,10 @@ export default function FlightResultsPage() {
 
     try {
       const cabinMap = {
-        Economy: 'ECONOMY',
-        'Premium Economy': 'PREMIUM_ECONOMY',
-        Business: 'BUSINESS',
-        'First Class': 'FIRST',
+        Economy: 'economy',
+        'Premium Economy': 'premium_economy',
+        Business: 'business',
+        'First Class': 'first',
       };
       const res = await searchFlights({
         origin: origin.toUpperCase(),
@@ -121,15 +121,15 @@ export default function FlightResultsPage() {
         ...(tripType === 'round' && returnDate ? { returnDate } : {}),
         adults,
         ...(children > 0 ? { minorAges: Array(children).fill(8) } : {}),
-        cabinClass: cabinMap[cabinClass] || 'ECONOMY',
+        cabinClass: cabinMap[cabinClass] || 'economy',
         ...(maxStops === 0 ? { maxConnections: 0 } : {}),
       });
       const offers = Array.isArray(res) ? res : res?.offers || [];
       if (offers.length > 0) {
         const mapped = offers.map((o, idx) => {
           const segs = Array.isArray(o.segments) ? o.segments : [];
-          const outSegs = segs.filter((s) => (s.sliceOrder ?? 0) === 0);
-          const retSegs = segs.filter((s) => s.sliceOrder === 1);
+          const outSegs = segs.filter((s) => (s.sliceOrder ?? 1) === 1);
+          const retSegs = segs.filter((s) => s.sliceOrder === 2);
           const firstOut = outSegs[0] || segs[0] || {};
           const lastOut = outSegs[outSegs.length - 1] || firstOut;
           const firstRet = retSegs[0];

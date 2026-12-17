@@ -1,0 +1,29 @@
+From 5a6055ab669254107c6c79bf728915a926000f11 Mon Sep 17 00:00:00 2001
+From: Mostafa Omran <mostafaomran.dev@gmail.com>
+Date: Thu, 17 Dec 2026 18:31:32 +0200
+Subject: [PATCH] Load .env in local runner
+
+---
+ BackEnd/start-local.ps1 | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/BackEnd/start-local.ps1 b/BackEnd/start-local.ps1
+index b1516bc..4a2eab9 100644
+--- a/BackEnd/start-local.ps1
++++ b/BackEnd/start-local.ps1
+@@ -1,3 +1,12 @@
++$envFile = Join-Path $PSScriptRoot '.env'
++if (Test-Path $envFile) {
++    Get-Content $envFile | ForEach-Object {
++        if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
++            [Environment]::SetEnvironmentVariable($matches[1], $matches[2].Trim().Trim('"').Trim("'"), 'Process')
++        }
++    }
++}
++if (-not $env:CORS_ALLOWED_ORIGINS) { $env:CORS_ALLOWED_ORIGINS = 'http://localhost:3000,http://127.0.0.1:3000' }
+ $ErrorActionPreference = 'Stop'
+ if (-not $env:SPRING_DATASOURCE_URL) {
+     throw 'Set SPRING_DATASOURCE_URL to your dedicated local integration database. See frontend-handover/SETUP.md.'
+-- 
+2.43.0
+

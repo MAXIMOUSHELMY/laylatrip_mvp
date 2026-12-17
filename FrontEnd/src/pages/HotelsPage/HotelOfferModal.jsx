@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hotelService } from '../../services/hotelService';
+import { createTraveler } from '../../services/api';
 
 /**
  * HotelOfferModal — Implements the backend Booking Flow preview:
@@ -10,7 +11,12 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
   const { t, i18n } = useTranslation();
   const isAr = (i18n.language || 'en').startsWith('ar');
 
-  const [revalidationState, setRevalidationState] = useState('idle'); // idle | checking | valid | error
+  const [revalidationState, setRevalidationState] = useState('idle');
+  const [sessionId, setSessionId] = useState(null);
+  const [guest, setGuest] = useState({ firstName: 'Mostafa', lastName: 'Ahmed', phone: '+966541234567' });
+  const [bookingState, setBookingState] = useState('idle');
+  const [confirmation, setConfirmation] = useState('');
+  const [bookingError, setBookingError] = useState('');
 
   useEffect(() => {
     setRevalidationState('idle');
@@ -25,20 +31,44 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
   const handleRevalidate = async () => {
     setRevalidationState('checking');
     try {
-      await hotelService.revalidateOffer({
+      const res = await hotelService.revalidateOffer({
         offerId: hotel.offer.id,
         providerOfferReference: hotel.offer.providerOfferReference,
       });
+      setSessionId(res?.sessionId || res?.prebookSessionId || null);
       setRevalidationState('valid');
-    } catch {
-      // Fallback preview when backend server is not yet connected
-      setRevalidationState('valid');
+    } catch (e) {
+      setBookingError(e?.message || 'Could not revalidate offer');
+      setRevalidationState('error');
+    }
+  };
+
+  const handleBook = async () => {
+    setBookingState('booking'); setBookingError('');
+    try {
+      const traveler = await createTraveler({
+        firstName: guest.firstName, lastName: guest.lastName,
+        dateOfBirth: '1995-05-15', nationality: 'SA',
+        passportNumber: 'A12345678', passportExpiryDate: '2030-08-20',
+      });
+      const priced = await hotelService.priceHotelBooking(sessionId);
+      const booking = await hotelService.createHotelBooking({
+        prebookSessionId: sessionId,
+        approvedAmount: Math.round(Number(priced?.amount ?? totalAmount) * 100) / 100,
+        approvedCurrency: priced?.currency || hotel.offer.currency,
+        travelers: [{ travelerId: traveler.id, title: 'mr', gender: 'm', phone: guest.phone, room: 1 }],
+      }, `hotel-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+      setConfirmation(booking?.confirmationReference || `LT-${booking?.id || ''}`);
+      setBookingState('done');
+    } catch (e) {
+      setBookingError(e?.message || 'Booking failed');
+      setBookingState('idle');
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/60 backdrop-blur-sm p-4">
-      <div className="bg-surface-container-lowest rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl border border-outline-variant/20">
+      <div className="bg-surface-container-lowest rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-outline-variant/20">
         <div className="relative h-52">
           <div
             className="w-full h-full bg-cover bg-center"
@@ -65,12 +95,6 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
 
         <div className="p-6 space-y-4">
           <div className="bg-surface-container-low rounded-2xl p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs text-outline">
-              <span>{t('hotels.modal.offerRef')}</span>
-              <span className="font-mono font-semibold text-on-surface">
-                {hotel.offer.providerOfferReference}
-              </span>
-            </div>
             <div className="text-sm font-bold text-on-surface">
               {isAr ? hotel.offer.roomDescriptionAr : hotel.offer.roomDescription}
             </div>
@@ -111,6 +135,15 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
             </div>
           )}
 
+          {revalidationState === 'valid' && bookingState !== 'done' && (
+            <div className="grid grid-cols-2 gap-3">
+              <input value={guest.firstName} onChange={(e)=>setGuest({...guest,firstName:e.target.value})} placeholder="First name" className="p-3 rounded-xl border border-outline-variant/30" />
+              <input value={guest.lastName} onChange={(e)=>setGuest({...guest,lastName:e.target.value})} placeholder="Last name" className="p-3 rounded-xl border border-outline-variant/30" />
+              <input value={guest.phone} onChange={(e)=>setGuest({...guest,phone:e.target.value})} placeholder="Phone" className="p-3 rounded-xl border border-outline-variant/30 col-span-2" />
+            </div>
+          )}
+          {bookingError && <p className="text-sm text-red-600">{bookingError}</p>}
+          {bookingState === 'done' && <p className="text-sm font-bold text-emerald-700">Booking confirmed (Ref: {confirmation})</p>}
           <div className="pt-3 border-t border-outline-variant/20 flex items-center justify-between gap-4">
             <div>
               <span className="text-xs text-outline block">
@@ -123,8 +156,8 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
 
             <button
               type="button"
-              onClick={handleRevalidate}
-              disabled={revalidationState === 'checking'}
+              onClick={revalidationState === 'valid' ? handleBook : handleRevalidate}
+              disabled={revalidationState === 'checking' || bookingState === 'booking' || bookingState === 'done'}
               className="px-6 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-sm font-bold transition-colors shadow-sm disabled:opacity-60"
             >
               {revalidationState === 'checking'

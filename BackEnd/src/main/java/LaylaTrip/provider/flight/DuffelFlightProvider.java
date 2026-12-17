@@ -56,7 +56,7 @@ public class DuffelFlightProvider implements FlightProvider {
     public List<FlightSearchResponse> search(
             FlightSearchRequest request) {
 
-        if (!token.startsWith("duffel_test_")) {
+        if (token == null || !token.startsWith("duffel_test_")) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "Duffel API is not configured"

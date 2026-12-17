@@ -1,0 +1,44 @@
+From 660775c3212f6380aae90abb548e7ee7b6273144 Mon Sep 17 00:00:00 2001
+From: Mostafa Omran <mostafaomran.dev@gmail.com>
+Date: Thu, 17 Dec 2026 18:50:15 +0200
+Subject: [PATCH] Hide provider refs and raw cancellation JSON in hotel cards
+
+---
+ FrontEnd/src/pages/HotelsPage/HotelSearchResults.jsx | 3 ---
+ FrontEnd/src/pages/HotelsPage/index.jsx              | 4 ++--
+ 2 files changed, 2 insertions(+), 5 deletions(-)
+
+diff --git a/FrontEnd/src/pages/HotelsPage/HotelSearchResults.jsx b/FrontEnd/src/pages/HotelsPage/HotelSearchResults.jsx
+index 4d11156..bf5206b 100644
+--- a/FrontEnd/src/pages/HotelsPage/HotelSearchResults.jsx
++++ b/FrontEnd/src/pages/HotelsPage/HotelSearchResults.jsx
+@@ -88,9 +88,6 @@ export const HotelSearchResults = ({
+                         {t('hotels.badges.freeCancellation')}
+                       </span>
+                     )}
+-                    <span className="absolute bottom-3 ltr:left-3 rtl:right-3 px-2.5 py-1 rounded-full bg-inverse-surface/80 backdrop-blur-md text-white text-[11px] font-semibold">
+-                      {hotel.offer.providerOfferReference}
+-                    </span>
+                   </div>
+ 
+                   <div className="p-5 flex-1 flex flex-col justify-between">
+diff --git a/FrontEnd/src/pages/HotelsPage/index.jsx b/FrontEnd/src/pages/HotelsPage/index.jsx
+index f16b202..fd2f776 100644
+--- a/FrontEnd/src/pages/HotelsPage/index.jsx
++++ b/FrontEnd/src/pages/HotelsPage/index.jsx
+@@ -71,10 +71,10 @@ export default function HotelsPage() {
+         roomDescription: firstRoom?.roomName || item.description || item.address || 'Standard Room',
+         roomDescriptionAr: firstRoom?.roomName || item.description || item.address || 'غرفة قياسية',
+         cancellationPolicy:
+-          firstRoom?.cancellationPolicy ||
++          (firstRoom?.refundableTag === 'RFN' ? 'Free cancellation available' : null) ||
+           (params.freeCancellationOnly ? 'Free cancellation available' : 'Standard hotel policy'),
+         cancellationPolicyAr:
+-          firstRoom?.cancellationPolicy ||
++          (firstRoom?.refundableTag === 'RFN' ? 'إلغاء مجاني متاح' : null) ||
+           (params.freeCancellationOnly ? 'إلغاء مجاني متاح' : 'سياسة الفندق القياسية'),
+         totalPrice: perNight,
+         currency: item.currency || 'SAR',
+-- 
+2.43.0
+

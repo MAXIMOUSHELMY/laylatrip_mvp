@@ -1,0 +1,24 @@
+From 5e122bdb2e5fbfd5e05be20e8ad55067bf598a62 Mon Sep 17 00:00:00 2001
+From: Mostafa Omran <mostafaomran.dev@gmail.com>
+Date: Thu, 17 Dec 2026 20:47:48 +0200
+Subject: [PATCH] Log LiteAPI prebook provider error
+
+---
+ .../main/java/LaylaTrip/hotel/service/HotelPrebookService.java   | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/BackEnd/src/main/java/LaylaTrip/hotel/service/HotelPrebookService.java b/BackEnd/src/main/java/LaylaTrip/hotel/service/HotelPrebookService.java
+index 798e3c3..01604d6 100644
+--- a/BackEnd/src/main/java/LaylaTrip/hotel/service/HotelPrebookService.java
++++ b/BackEnd/src/main/java/LaylaTrip/hotel/service/HotelPrebookService.java
+@@ -178,6 +178,7 @@ public class HotelPrebookService {
+                         "Hotel offer unavailable");
+             }
+ 
++            System.err.println("LiteAPI prebook failed: HTTP " + ex.getStatusCode().value() + " " + ex.getResponseBodyAsString());
+             throw new ResponseStatusException(
+                     HttpStatus.BAD_GATEWAY,
+                     "LiteAPI prebook failed");
+-- 
+2.43.0
+

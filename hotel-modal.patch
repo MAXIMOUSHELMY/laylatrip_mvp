@@ -1,0 +1,29 @@
+From bb07c3c68257de492905a6c89c526d73458728c8 Mon Sep 17 00:00:00 2001
+From: Mostafa Omran <mostafaomran.dev@gmail.com>
+Date: Thu, 17 Dec 2026 20:36:54 +0200
+Subject: [PATCH] Hide hotel offer reference in modal
+
+---
+ FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx | 6 ------
+ 1 file changed, 6 deletions(-)
+
+diff --git a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+index a57cc70..f125ce5 100644
+--- a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
++++ b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+@@ -65,12 +65,6 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
+ 
+         <div className="p-6 space-y-4">
+           <div className="bg-surface-container-low rounded-2xl p-4 space-y-2">
+-            <div className="flex items-center justify-between text-xs text-outline">
+-              <span>{t('hotels.modal.offerRef')}</span>
+-              <span className="font-mono font-semibold text-on-surface">
+-                {hotel.offer.providerOfferReference}
+-              </span>
+-            </div>
+             <div className="text-sm font-bold text-on-surface">
+               {isAr ? hotel.offer.roomDescriptionAr : hotel.offer.roomDescription}
+             </div>
+-- 
+2.43.0
+

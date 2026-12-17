@@ -1,0 +1,25 @@
+From a6c84821f93352463802500a882eb0caf492e7e7 Mon Sep 17 00:00:00 2001
+From: Mostafa Omran <mostafaomran.dev@gmail.com>
+Date: Thu, 17 Dec 2026 20:55:03 +0200
+Subject: [PATCH] Make hotel offer modal scrollable
+
+---
+ FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+index 5a220e0..fbb92da 100644
+--- a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
++++ b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+@@ -69,7 +69,7 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
+ 
+   return (
+     <div className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/60 backdrop-blur-sm p-4">
+-      <div className="bg-surface-container-lowest rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl border border-outline-variant/20">
++      <div className="bg-surface-container-lowest rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-outline-variant/20">
+         <div className="relative h-52">
+           <div
+             className="w-full h-full bg-cover bg-center"
+-- 
+2.43.0
+

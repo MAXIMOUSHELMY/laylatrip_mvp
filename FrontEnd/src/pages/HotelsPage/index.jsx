@@ -71,10 +71,10 @@ export default function HotelsPage() {
         roomDescription: firstRoom?.roomName || item.description || item.address || 'Standard Room',
         roomDescriptionAr: firstRoom?.roomName || item.description || item.address || 'غرفة قياسية',
         cancellationPolicy:
-          firstRoom?.cancellationPolicy ||
+          (firstRoom?.refundableTag === 'RFN' ? 'Free cancellation available' : null) ||
           (params.freeCancellationOnly ? 'Free cancellation available' : 'Standard hotel policy'),
         cancellationPolicyAr:
-          firstRoom?.cancellationPolicy ||
+          (firstRoom?.refundableTag === 'RFN' ? 'إلغاء مجاني متاح' : null) ||
           (params.freeCancellationOnly ? 'إلغاء مجاني متاح' : 'سياسة الفندق القياسية'),
         totalPrice: perNight,
         currency: item.currency || 'SAR',

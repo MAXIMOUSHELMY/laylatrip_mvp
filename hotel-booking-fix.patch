@@ -1,0 +1,24 @@
+From 9505ab1a51a4029217cf7347bafd78a7b07b24ae Mon Sep 17 00:00:00 2001
+From: Mostafa Omran <mostafaomran.dev@gmail.com>
+Date: Thu, 17 Dec 2026 21:06:00 +0200
+Subject: [PATCH] Send hotel booking by prebook session only
+
+---
+ FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+index 5196ed7..129b18f 100644
+--- a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
++++ b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+@@ -54,7 +54,6 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
+       const priced = await hotelService.priceHotelBooking(sessionId);
+       const booking = await hotelService.createHotelBooking({
+         prebookSessionId: sessionId,
+-        offerReference: hotel.offer.providerOfferReference,
+         approvedAmount: Math.round(Number(priced?.amount ?? totalAmount) * 100) / 100,
+         approvedCurrency: priced?.currency || hotel.offer.currency,
+         travelers: [{ travelerId: traveler.id, title: 'mr', gender: 'm', phone: guest.phone, room: 1 }],
+-- 
+2.43.0
+

@@ -1,0 +1,193 @@
+From 4ec62d3ca167186216865f4a6b768b60cf2714d1 Mon Sep 17 00:00:00 2001
+From: Mostafa Omran <mostafaomran.dev@gmail.com>
+Date: Thu, 17 Dec 2026 18:19:13 +0200
+Subject: [PATCH] Fix flight search cabin class and provider guards
+
+---
+ BackEnd/FREE-API-GUIDE.md                     | 43 +++++++++++++++++++
+ BackEnd/LAYLATRIP-PROGRESS.md                 | 12 ++++++
+ .../provider/flight/DuffelFlightProvider.java |  2 +-
+ .../provider/hotel/LiteApiHotelProvider.java  |  2 +-
+ .../ProviderConfigurationGuardTests.java      | 35 +++++++++++++++
+ .../src/pages/FlightResultsPage/index.jsx     | 14 +++---
+ 6 files changed, 99 insertions(+), 9 deletions(-)
+ create mode 100644 BackEnd/FREE-API-GUIDE.md
+ create mode 100644 BackEnd/src/test/java/LaylaTrip/ProviderConfigurationGuardTests.java
+
+diff --git a/BackEnd/FREE-API-GUIDE.md b/BackEnd/FREE-API-GUIDE.md
+new file mode 100644
+index 0000000..aac5c81
+--- /dev/null
++++ b/BackEnd/FREE-API-GUIDE.md
+@@ -0,0 +1,43 @@
++# LaylaTrip — Free API Guide (verified 2026-12-17)
++
++Goal: start for free without fabricating prices, availability or bookings.
++
++## Recommended free start (already integrated)
++
++| Need | Provider | Free start | Limits / when you pay |
++|---|---|---|---|
++| Flights search + booking | **Duffel** (already integrated) | Self-serve signup, free **test mode** token `duffel_test_...` | Live: $3/order + 1% managed content; search fee $0.005/search beyond 1,500 searches per order. Live needs business/KYC verification. |
++| Hotels search + booking | **LiteAPI / Nuitée Connect** (already integrated) | Self-serve **sandbox** key `sand_...`; core Rates → Prebook → Book free to start | ~5,000:1 search-to-book ratio; sandbox 5 RPS; production needs card/funded wallet; some endpoints paid (price index, places). |
++
++These two are already wired in this backend (`DUFFEL_API_TOKEN`,
++`LITEAPI_API_KEY` environment variables, backend only — never in React).
++Sandbox keys only: the code rejects non-sandbox keys and fails closed
++with HTTP 503 when keys are missing.
++
++## Alternatives checked
++
++- **Amadeus Self-Service: closed.** The free self-service portal was
++  decommissioned on 17 July 2026; only Enterprise access by request
++  remains. Do not build on old Amadeus tutorials.
++- **SerpApi Google Flights:** 250 free searches/month, then paid.
++  Price research only — no booking. Useful later for comparison, not
++  as the booking supplier.
++- **Hotelbeds APItude:** free evaluation key (~50 requests/day),
++  certification + commercial agreement for production.
++- **Kiwi Tequila:** new partners by invitation only.
++
++## How to get the free keys (owner action, no secrets in chat)
++
++1. Duffel: sign up at duffel.com, create a **test** access token in
++   the dashboard, set it as `DUFFEL_API_TOKEN` in the backend process
++   environment only.
++2. LiteAPI/Nuitée: sign up, copy the **sandbox** key, set it as
++   `LITEAPI_API_KEY` in the backend process environment only.
++3. Run sandbox smoke tests (search only first). Never enable live
++   booking/payment without explicit approval and verification.
++
++## Rules
++
++- Never fabricate prices, availability, bookings or confirmations.
++- Supplier keys stay on the backend; never commit `.env` files.
++- Uncertain supplier outcomes are never treated as confirmed.
+diff --git a/BackEnd/LAYLATRIP-PROGRESS.md b/BackEnd/LAYLATRIP-PROGRESS.md
+index e1c8623..2fad7b0 100644
+--- a/BackEnd/LAYLATRIP-PROGRESS.md
++++ b/BackEnd/LAYLATRIP-PROGRESS.md
+@@ -109,3 +109,15 @@ V1–V17 فضلت زي ما كانت. V18 بترفض duplicate provider identifi
+ - Unified booking وpayment workflows لسه ما اتبدأوش. باقي الـ roadmap يشمل booking status/idempotency/orders/cancellation/refunds/payments/commissions، account verification/reset/OTP وnotifications، admin/employee APIs، multilingual Ask Layla وaccessibility.
+ 
+ **تقييم النشر وقت مرحلة Foundation:** الأساس اتتحقق آليًا على PostgreSQL 18 مع mocks. النشر لسه محتاج supplier sandbox verification، وتجربة ترقية على بيانات ممثلة، والـ security/operations checks المتبقية.
++
++### 2026-12-17 — Free API readiness (branch feature/free-api-readiness, local only)
++- Verified repo MAXIMOUSHELMY/laylatrip_mvp: BackEnd (Java 25/Spring Boot 4, Flyway V1–V27, 142 Java files) + FrontEnd (React 19). OpenAPI: 89 paths / 100 operations.
++- Free API research: Duffel test mode + LiteAPI/Nuitée sandbox are the recommended free start and are already integrated; Amadeus Self-Service closed 2026-07-17. See FREE-API-GUIDE.md.
++- Fixed null-safety in Duffel/LiteAPI sandbox-key guards (fail closed 503, no NPE, no fabricated results) and added ProviderConfigurationGuardTests.
++- No push, no live booking/payment/email. Sandbox smoke tests still need owner-provided test keys via environment.
++
++## 2026-12-17 sandbox smoke tests (local machine)
++- Backend started locally (Spring Boot 4.0.10, Java 25, PostgreSQL 18.6, Flyway V27).
++- Duffel flight search verified: CAI->DXB 2027-01-15 returned real sandbox offers (cheapest 118.6 USD).
++- LiteAPI hotel search verified: Dubai 2027-01-15 to 2027-01-18 returned offers (e.g. Rove Dubai Marina 292.39 USD).
++- Exposed test credentials were rotated by owner; new values kept only in local env/session.
+diff --git a/BackEnd/src/main/java/LaylaTrip/provider/flight/DuffelFlightProvider.java b/BackEnd/src/main/java/LaylaTrip/provider/flight/DuffelFlightProvider.java
+index b39ffc9..3b45143 100644
+--- a/BackEnd/src/main/java/LaylaTrip/provider/flight/DuffelFlightProvider.java
++++ b/BackEnd/src/main/java/LaylaTrip/provider/flight/DuffelFlightProvider.java
+@@ -56,7 +56,7 @@ public class DuffelFlightProvider implements FlightProvider {
+     public List<FlightSearchResponse> search(
+             FlightSearchRequest request) {
+ 
+-        if (!token.startsWith("duffel_test_")) {
++        if (token == null || !token.startsWith("duffel_test_")) {
+             throw new ResponseStatusException(
+                     HttpStatus.SERVICE_UNAVAILABLE,
+                     "Duffel API is not configured"
+diff --git a/BackEnd/src/main/java/LaylaTrip/provider/hotel/LiteApiHotelProvider.java b/BackEnd/src/main/java/LaylaTrip/provider/hotel/LiteApiHotelProvider.java
+index 7337aef..667f93d 100644
+--- a/BackEnd/src/main/java/LaylaTrip/provider/hotel/LiteApiHotelProvider.java
++++ b/BackEnd/src/main/java/LaylaTrip/provider/hotel/LiteApiHotelProvider.java
+@@ -52,7 +52,7 @@ public class LiteApiHotelProvider implements HotelProvider {
+     public List<HotelSearchResponse> search(
+             HotelSearchRequest request) {
+ 
+-        if (!apiKey.startsWith("sand_")) {
++        if (apiKey == null || !apiKey.startsWith("sand_")) {
+             throw new ResponseStatusException(
+                     HttpStatus.SERVICE_UNAVAILABLE,
+                     "LiteAPI is not configured");
+diff --git a/BackEnd/src/test/java/LaylaTrip/ProviderConfigurationGuardTests.java b/BackEnd/src/test/java/LaylaTrip/ProviderConfigurationGuardTests.java
+new file mode 100644
+index 0000000..56ad2ed
+--- /dev/null
++++ b/BackEnd/src/test/java/LaylaTrip/ProviderConfigurationGuardTests.java
+@@ -0,0 +1,35 @@
++package LaylaTrip;
++
++import LaylaTrip.provider.flight.DuffelFlightProvider;
++import LaylaTrip.provider.hotel.LiteApiHotelProvider;
++import org.junit.jupiter.api.Test;
++import org.springframework.http.HttpStatus;
++import org.springframework.web.server.ResponseStatusException;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++
++/**
++ * Free/sandbox provider keys must fail closed with a clear 503 instead of
++ * an NPE or fabricated results when they are missing or not sandbox keys.
++ */
++class ProviderConfigurationGuardTests {
++
++    @Test
++    void duffelWithoutSandboxTokenFailsClosed() {
++        var provider = new DuffelFlightProvider(
++                "https://api.duffel.com", null, null);
++        var ex = assertThrows(ResponseStatusException.class,
++                () -> provider.search(null));
++        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
++    }
++
++    @Test
++    void liteApiWithoutSandboxKeyFailsClosed() {
++        var provider = new LiteApiHotelProvider(
++                "https://api.liteapi.travel", null);
++        var ex = assertThrows(ResponseStatusException.class,
++                () -> provider.search(null));
++        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
++    }
++}
+diff --git a/FrontEnd/src/pages/FlightResultsPage/index.jsx b/FrontEnd/src/pages/FlightResultsPage/index.jsx
+index 9f8b83d..f7e586f 100644
+--- a/FrontEnd/src/pages/FlightResultsPage/index.jsx
++++ b/FrontEnd/src/pages/FlightResultsPage/index.jsx
+@@ -109,10 +109,10 @@ export default function FlightResultsPage() {
+ 
+     try {
+       const cabinMap = {
+-        Economy: 'ECONOMY',
+-        'Premium Economy': 'PREMIUM_ECONOMY',
+-        Business: 'BUSINESS',
+-        'First Class': 'FIRST',
++        Economy: 'economy',
++        'Premium Economy': 'premium_economy',
++        Business: 'business',
++        'First Class': 'first',
+       };
+       const res = await searchFlights({
+         origin: origin.toUpperCase(),
+@@ -121,15 +121,15 @@ export default function FlightResultsPage() {
+         ...(tripType === 'round' && returnDate ? { returnDate } : {}),
+         adults,
+         ...(children > 0 ? { minorAges: Array(children).fill(8) } : {}),
+-        cabinClass: cabinMap[cabinClass] || 'ECONOMY',
++        cabinClass: cabinMap[cabinClass] || 'economy',
+         ...(maxStops === 0 ? { maxConnections: 0 } : {}),
+       });
+       const offers = Array.isArray(res) ? res : res?.offers || [];
+       if (offers.length > 0) {
+         const mapped = offers.map((o, idx) => {
+           const segs = Array.isArray(o.segments) ? o.segments : [];
+-          const outSegs = segs.filter((s) => (s.sliceOrder ?? 0) === 0);
+-          const retSegs = segs.filter((s) => s.sliceOrder === 1);
++          const outSegs = segs.filter((s) => (s.sliceOrder ?? 1) === 1);
++          const retSegs = segs.filter((s) => s.sliceOrder === 2);
+           const firstOut = outSegs[0] || segs[0] || {};
+           const lastOut = outSegs[outSegs.length - 1] || firstOut;
+           const firstRet = retSegs[0];
+-- 
+2.43.0
+

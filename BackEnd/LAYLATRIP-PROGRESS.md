@@ -109,3 +109,15 @@ V1–V17 فضلت زي ما كانت. V18 بترفض duplicate provider identifi
 - Unified booking وpayment workflows لسه ما اتبدأوش. باقي الـ roadmap يشمل booking status/idempotency/orders/cancellation/refunds/payments/commissions، account verification/reset/OTP وnotifications، admin/employee APIs، multilingual Ask Layla وaccessibility.
 
 **تقييم النشر وقت مرحلة Foundation:** الأساس اتتحقق آليًا على PostgreSQL 18 مع mocks. النشر لسه محتاج supplier sandbox verification، وتجربة ترقية على بيانات ممثلة، والـ security/operations checks المتبقية.
+
+### 2026-12-17 — Free API readiness (branch feature/free-api-readiness, local only)
+- Verified repo MAXIMOUSHELMY/laylatrip_mvp: BackEnd (Java 25/Spring Boot 4, Flyway V1–V27, 142 Java files) + FrontEnd (React 19). OpenAPI: 89 paths / 100 operations.
+- Free API research: Duffel test mode + LiteAPI/Nuitée sandbox are the recommended free start and are already integrated; Amadeus Self-Service closed 2026-07-17. See FREE-API-GUIDE.md.
+- Fixed null-safety in Duffel/LiteAPI sandbox-key guards (fail closed 503, no NPE, no fabricated results) and added ProviderConfigurationGuardTests.
+- No push, no live booking/payment/email. Sandbox smoke tests still need owner-provided test keys via environment.
+
+## 2026-12-17 sandbox smoke tests (local machine)
+- Backend started locally (Spring Boot 4.0.10, Java 25, PostgreSQL 18.6, Flyway V27).
+- Duffel flight search verified: CAI->DXB 2027-01-15 returned real sandbox offers (cheapest 118.6 USD).
+- LiteAPI hotel search verified: Dubai 2027-01-15 to 2027-01-18 returned offers (e.g. Rove Dubai Marina 292.39 USD).
+- Exposed test credentials were rotated by owner; new values kept only in local env/session.

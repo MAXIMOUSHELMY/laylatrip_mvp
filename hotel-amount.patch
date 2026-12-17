@@ -1,0 +1,25 @@
+From b3430d99a6648e81243b7d1e02241432c4b2de7e Mon Sep 17 00:00:00 2001
+From: Mostafa Omran <mostafaomran.dev@gmail.com>
+Date: Thu, 17 Dec 2026 20:59:38 +0200
+Subject: [PATCH] Round hotel approved amount to two decimals
+
+---
+ FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+index fbb92da..5196ed7 100644
+--- a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
++++ b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+@@ -55,7 +55,7 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
+       const booking = await hotelService.createHotelBooking({
+         prebookSessionId: sessionId,
+         offerReference: hotel.offer.providerOfferReference,
+-        approvedAmount: Number(priced?.amount ?? totalAmount),
++        approvedAmount: Math.round(Number(priced?.amount ?? totalAmount) * 100) / 100,
+         approvedCurrency: priced?.currency || hotel.offer.currency,
+         travelers: [{ travelerId: traveler.id, title: 'mr', gender: 'm', phone: guest.phone, room: 1 }],
+       }, `hotel-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+-- 
+2.43.0
+

@@ -1,3 +1,12 @@
+$envFile = Join-Path $PSScriptRoot '.env'
+if (Test-Path $envFile) {
+    Get-Content $envFile | ForEach-Object {
+        if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+            [Environment]::SetEnvironmentVariable($matches[1], $matches[2].Trim().Trim('"').Trim("'"), 'Process')
+        }
+    }
+}
+if (-not $env:CORS_ALLOWED_ORIGINS) { $env:CORS_ALLOWED_ORIGINS = 'http://localhost:3000,http://127.0.0.1:3000' }
 $ErrorActionPreference = 'Stop'
 if (-not $env:SPRING_DATASOURCE_URL) {
     throw 'Set SPRING_DATASOURCE_URL to your dedicated local integration database. See frontend-handover/SETUP.md.'

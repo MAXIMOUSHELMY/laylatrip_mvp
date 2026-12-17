@@ -52,7 +52,7 @@ public class LiteApiHotelProvider implements HotelProvider {
     public List<HotelSearchResponse> search(
             HotelSearchRequest request) {
 
-        if (!apiKey.startsWith("sand_")) {
+        if (apiKey == null || !apiKey.startsWith("sand_")) {
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "LiteAPI is not configured");

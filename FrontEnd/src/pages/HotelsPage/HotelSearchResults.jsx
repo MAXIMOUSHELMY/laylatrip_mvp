@@ -88,9 +88,6 @@ export const HotelSearchResults = ({
                         {t('hotels.badges.freeCancellation')}
                       </span>
                     )}
-                    <span className="absolute bottom-3 ltr:left-3 rtl:right-3 px-2.5 py-1 rounded-full bg-inverse-surface/80 backdrop-blur-md text-white text-[11px] font-semibold">
-                      {hotel.offer.providerOfferReference}
-                    </span>
                   </div>
 
                   <div className="p-5 flex-1 flex flex-col justify-between">
