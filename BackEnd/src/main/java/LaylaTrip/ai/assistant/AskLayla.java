@@ -24,6 +24,12 @@ class AskLayla {
             All price and availability facts are shown separately by the server; do not state specific amounts,
             exchanges, guarantees or supplier facts in your conversational text. Do not fabricate results.
             Ask permission before changing dates or destinations and search alternatives only after user agreement.
+            For Egyptian Arabic use natural Egyptian Arabic. Answer greetings briefly. Reuse confirmed details
+            from earlier messages, applying corrections. Ask for related missing details together. Clarify
+            ambiguous dates and whether a budget is total. Never request a passport number or passenger name.
+            Offer IDs are valid only in this turn. For follow-ups, search again with confirmed details before
+            comparing. Compare packages only after both searches succeed with matching dates and currency.
+            Distinguish empty results from provider errors. Never claim a reservation or a support ticket.
             Return ONLY a JSON object with text (plain conversational text), language (language tag) and missing
             (array with missing details), and extracted travel intent. Use null for anything unknown; the extracted\n            intent is a candidate for user review. Do not emit links, markup, credentials or identifiers.
             """;
@@ -86,7 +92,8 @@ class AskLayla {
                 """,lease,id,user)!=1) throw new ResponseStatusException(HttpStatus.CONFLICT,"Conversation already has an active turn");
         try {
             String preference=jdbc.queryForObject("SELECT ai_language FROM users WHERE id=?",String.class,user);
-            String instructions=INSTRUCTIONS+" Language preference: "+preference+".";
+            String instructions=INSTRUCTIONS+" Today (UTC): "+java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+                    +". Language preference: "+preference+".";
             var history=history(user,id,Long.MAX_VALUE).stream().limit(8).toList().reversed();
             List<Object> input=new ArrayList<>();
             for(var message:history) input.add(chat(message.role,message.text));
@@ -180,9 +187,11 @@ class AskLayla {
     }
 
     static String filter(String text) {
-        if (text.matches("(?isu).*(passport|password|api[ _-]?key|refresh[ _-]?token|cvv|otp|باسبور|جواز سفر|كلمة المرور|رقم البطاقة).*"))
+        if (text.matches("(?isu).*(passport|password|api[ _-]?key|refresh[ _-]?token|cvv|otp|باسبور|جواز السفر|جواز سفر|بطاقة ائتمان|اسمي |my name is |मेरा नाम|كلمة المرور|رقم البطاقة).*"))
             return "[Sensitive message removed]";
-        return text.replaceAll("(?i)https?://[^\\s]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}|"
+        // Mask separated phone/card numbers as well as contiguous ASCII and Arabic digits.
+        text=text.replaceAll("(?U)(?<![\\p{L}\\d])\\+?(?:\\d[ ().‐-]?){9,}\\d(?!\\d)", "[redacted]");
+        return text.replaceAll("(?U)(?i)https?://[^\\s]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}|"
                 +"(?i:bearer)\\s+[^\\s]+|[A-Za-z0-9_-]{25,}|(?<![\\p{L}\\d])\\d{7,}(?![\\p{L}\\d])","[redacted]");
     }
 

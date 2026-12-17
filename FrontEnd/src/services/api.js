@@ -131,10 +131,13 @@ export const listTravelers = () =>
 export const createAskLaylaConversation = () =>
   apiClient.post(ENDPOINTS.ASK_LAYLA.CONVERSATIONS);
 export const sendAskLaylaMessage = (conversationId, text) =>
-  apiClient.post(ENDPOINTS.ASK_LAYLA.MESSAGES(conversationId), { text });
+  apiClient.post(ENDPOINTS.ASK_LAYLA.MESSAGES(conversationId), { text }, { timeout: 240000 });
 
 // ==================== USER APIs ====================
 export const getUserProfile = () => apiClient.get(ENDPOINTS.USER.PROFILE);
 export const updateUserProfile = (data) => apiClient.put(ENDPOINTS.USER.PROFILE, data);
 
 export default apiClient;
+
+export const listLaylaChats = () => apiClient.get(ENDPOINTS.ASK_LAYLA.CONVERSATIONS);
+export const readLaylaChat = (id) => apiClient.get(ENDPOINTS.ASK_LAYLA.MESSAGES(id));

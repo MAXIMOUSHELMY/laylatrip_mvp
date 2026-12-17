@@ -1,24 +1,27 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  createAskLaylaConversation,
+  listLaylaChats, readLaylaChat, createAskLaylaConversation,
   sendAskLaylaMessage,
 } from '../../services/api';
 import authService from '../../services/authService';
 
-const SUPPORT_TOPICS = [
-  { id: 'booking', labelEn: 'Booking Change', labelAr: 'تعديل الحجز', labelHi: 'बुकिंग बदलाव' },
-  { id: 'refund', labelEn: 'Refund / Cancel', labelAr: 'استرداد / إلغاء', labelHi: 'रिफंड / रद्दीकरण' },
-  { id: 'payment', labelEn: 'Payment Issue', labelAr: 'مشكلة دفع', labelHi: 'भुगतान समस्या' },
-  { id: 'baggage', labelEn: 'Baggage & Visa', labelAr: 'الأمتعة والتأشيرة', labelHi: 'बैगेज और वीज़ा' },
-];
+import LaylaResults from './LaylaResults';
+import AuthContext from '../../context/AuthContext';
 
-/**
- * ChatbotWidget — Unified floating Assistant & Customer Support hub fixed at the bottom corner.
- * Houses two dedicated tabs: Layla AI Assistant and 24/7 Customer Support.
- */
 export const ChatbotWidget = () => {
+  const auth = React.useContext(AuthContext);
+  const [session, setSession] = useState(0);
+  useEffect(() => {
+    const reset = e => { if (!e.key || e.key === 'authToken') setSession(n => n + 1); };
+    window.addEventListener('storage', reset);
+    return () => window.removeEventListener('storage', reset);
+  }, []);
+  return <LaylaPanel key={session + ':' + (auth?.token || 'guest')} />;
+};
+
+function LaylaPanel() {
   const { i18n } = useTranslation();
   const navigate = useNavigate();
   const lang = (i18n.language || 'en').split('-')[0].toLowerCase();
@@ -42,113 +45,94 @@ export const ChatbotWidget = () => {
   const [conversationId, setConversationId] = useState(null);
   const [isSending, setIsSending] = useState(false);
 
-  // Customer Support tab state
-  const [supportTopic, setSupportTopic] = useState('booking');
-  const [bookingRef, setBookingRef] = useState('');
-  const [supportInput, setSupportInput] = useState('');
-  const [supportMessages, setSupportMessages] = useState([
-    {
-      id: 'sup-welcome',
-      sender: 'agent',
-      textEn: 'Welcome to LaylaTrip Customer Support! Choose a topic or send your booking reference and our team will assist you right away.',
-      textAr: 'أهلاً بك في خدمة عملاء ليلى تريب! اختر نوع الطلب أو اكتب رقم الحجز وسيتواصل معك فريق الدعم فوراً.',
-      textHi: 'LaylaTrip ग्राहक सहायता में आपका स्वागत है! कोई विषय चुनें या अपना बुकिंग नंबर भेजें, हमारी टीम तुरंत मदद करेगी।',
-    },
-  ]);
+  const transcript = useRef(null);
+  useEffect(() => {
+    const panel = transcript.current;
+    if (panel) panel.scrollTop = messages.length > 1 ? panel.lastElementChild.offsetTop - panel.offsetTop : 0;
+  }, [messages, isOpen, activeTab]);
 
+  const t = (en, ar, hi) => isAr ? ar : isHi ? hi : en;
+  const browse = path => { setIsOpen(false); navigate(path); };
+  const [recent, setRecent] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [retry, setRetry] = useState('');
+  const busy = isSending || loading;
+  const welcome = messages[0];
+  const switchChat = (id, rows = []) => {
+    setMessages([welcome, ...rows.slice().reverse().map(m => ({
+      id: 'history-' + m.id, sender: m.role === 'user' ? 'user' : 'bot',
+      text: m.text, textEn: m.text, textAr: m.text, textHi: m.text,
+    }))]);
+    setConversationId(id);
+    setInput('');
+    setRetry('');
+    setRecent(null);
+    setNotice('');
+  };
+  const history = async id => {
+    if (busy) return;
+    setLoading(true);
+    setNotice('');
+    try {
+      if (id) switchChat(id, await readLaylaChat(id));
+      else setRecent(await listLaylaChats());
+    } catch {
+      setNotice(t('Could not load chats.', 'تعذر تحميل المحادثات.', 'चैट लोड नहीं हुई।'));
+    } finally { setLoading(false); }
+  };
   const handleSendAI = async (e) => {
     if (e) e.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed || isSending) return;
+    if (!trimmed || busy) return;
 
+    setRetry('');
+    setRecent(null);
+    setNotice('');
     const userMsg = { id: Date.now(), sender: 'user', text: trimmed };
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setIsSending(true);
 
-    let botReplyEn = 'I can help you compare prices and find the best offers on LaylaTrip. Try our Hotels or Flights search above!';
-    let botReplyAr = 'أقدر أساعدك تقارن الأسعار وتلاقي أفضل العروض على ليلى تريب. جرّب البحث عن الفنادق أو الطيران!';
-    let botReplyHi = 'मैं LaylaTrip पर कीमतों की तुलना करने और बेहतरीन ऑफ़र खोजने में आपकी मदद कर सकती हूँ। ऊपर होटल या उड़ान खोज आज़माएं!';
-
+    const reply = (textEn, textAr, textHi, offers = [], comparisons = []) => {
+      setMessages(prev => [...prev, { id: Date.now() + 1, sender: 'bot', textEn, textAr, textHi, offers, comparisons }]);
+    };
     try {
-      if (authService.getToken()) {
-        let activeConvId = conversationId;
-        if (!activeConvId) {
-          const created = await createAskLaylaConversation();
-          activeConvId = created?.id;
-          if (activeConvId) setConversationId(activeConvId);
-        }
-        if (activeConvId) {
-          const turn = await sendAskLaylaMessage(activeConvId, trimmed);
-          if (turn?.text) {
-            setMessages((prev) => [
-              ...prev,
-              { id: Date.now() + 1, sender: 'bot', textEn: turn.text, textAr: turn.text, textHi: turn.text },
-            ]);
-            setIsSending(false);
-            return;
-          }
-        }
+      if (!authService.getToken()) {
+        setConversationId(null);
+        reply('Sign in to ask Layla.', 'سجّل دخولك الأول عشان تسأل ليلى.', 'लैला से पूछने के लिए साइन इन करें।');
+        return;
       }
-    } catch {
-      // Fallback to local smart concierge replies when backend AI is offline or session expired
+      const id = conversationId || (await createAskLaylaConversation())?.id;
+      if (!id) throw new Error('Conversation unavailable');
+      setConversationId(id);
+      const turn = await sendAskLaylaMessage(id, trimmed);
+      if (!turn?.text) throw new Error('Empty answer');
+      reply(turn.text, turn.text, turn.text, Array.isArray(turn.offers) ? turn.offers : [], Array.isArray(turn.comparisons) ? turn.comparisons : []);
+    } catch (error) {
+      setRetry(trimmed);
+      if (error?.status === 503) {
+        reply('Travel assistant unavailable. Try later.', 'خدمة ليلى مش متاحة حاليًا. جرّب بعدين.', 'सेवा अभी उपलब्ध नहीं है।');
+      } else if ([401, 403, 404].includes(error?.status)) {
+        setConversationId(null);
+        reply('Check your sign-in and account verification.', 'راجع تسجيل الدخول وتأكيد حسابك.', 'अपना लॉगिन और खाता सत्यापन जाँचें।');
+      } else if (error?.status === 429) {
+        reply('Usage limit reached. Try later.', 'وصلنا لحد الاستخدام، جرّب بعدين.', 'उपयोग सीमा पूरी हुई। बाद में कोशिश करें।');
+      } else if (error?.status === 409) {
+        reply('A reply is in progress.', 'لسه بجهّز الرد السابق.', 'पिछला जवाब तैयार हो रहा है।');
+      } else {
+        reply('Layla could not respond. Please retry.', 'تعذر الحصول على رد من ليلى. جرّب تاني.', 'लैला जवाब नहीं दे सकी। फिर कोशिश करें।');
+      }
+    } finally {
+      setIsSending(false);
     }
-
-    const lower = trimmed.toLowerCase();
-    if (lower.includes('hotel') || lower.includes('فندق') || lower.includes('فنادق') || lower.includes('होटल')) {
-      botReplyEn = 'We have verified hotels in Dubai, Riyadh, and Cairo with Free Cancellation. You can browse Hotels anytime!';
-      botReplyAr = 'لدينا فنادق موثقة في دبي والرياض والقاهرة مع إلغاء مجاني. تقدر تتصفح صفحة الفنادق الآن!';
-      botReplyHi = 'हमारे पास दुबई, रियाद और काहिरा में मुफ़्त रद्दीकरण के साथ सत्यापित होटल हैं। आप अभी होटल पेज देख सकते हैं!';
-    } else if (lower.includes('flight') || lower.includes('طيران') || lower.includes('رحلة') || lower.includes('उड़ान') || lower.includes('फ्लाइट')) {
-      botReplyEn = 'You can compare 450+ airlines with 0% Tamara & Tabby installments right from the Flights search.';
-      botReplyAr = 'تقدر تقارن بين أكثر من 450 شركة طيران مع تقسيط 0% عبر تمارا وتابي مباشرة من بحث الطيران.';
-      botReplyHi = 'आप उड़ान खोज से ही Tamara और Tabby पर 0% किस्तों के साथ 450+ एयरलाइंस की तुलना कर सकते हैं।';
-    } else if (lower.includes('support') || lower.includes('cancel') || lower.includes('refund') || lower.includes('دعم') || lower.includes('إلغاء') || lower.includes('خدمة')) {
-      botReplyEn = 'Need help with a booking or refund? Switch to the Customer Support tab above and our team will assist you directly.';
-      botReplyAr = 'تحتاج مساعدة في حجز أو استرداد؟ تقدر تضغط على تبويب "خدمة العملاء" بالأعلى للتواصل المباشر معنا.';
-      botReplyHi = 'बुकिंग या रिफंड में मदद चाहिए? ऊपर "ग्राहक सहायता" टैब पर जाएं और हमारी टीम सीधे आपकी सहायता करेगी।';
-    }
-
-    setMessages((prev) => [
-      ...prev,
-      { id: Date.now() + 1, sender: 'bot', textEn: botReplyEn, textAr: botReplyAr, textHi: botReplyHi },
-    ]);
-    setIsSending(false);
-  };
-
-  const handleSendSupport = (e) => {
-    if (e) e.preventDefault();
-    const trimmed = supportInput.trim();
-    if (!trimmed) return;
-
-    const topicObj = SUPPORT_TOPICS.find((t) => t.id === supportTopic) || SUPPORT_TOPICS[0];
-    const topicText = isHi ? topicObj.labelHi : isAr ? topicObj.labelAr : topicObj.labelEn;
-    const refPart = bookingRef.trim() ? ` [${bookingRef.trim()}]` : '';
-    const ticketId = `SUP-${Math.floor(100000 + Math.random() * 900000)}`;
-
-    const userMsg = {
-      id: Date.now(),
-      sender: 'user',
-      text: `${topicText}${refPart}: ${trimmed}`,
-    };
-
-    const agentReply = {
-      id: Date.now() + 1,
-      sender: 'agent',
-      textEn: `Ticket ${ticketId} created under "${topicObj.labelEn}". A travel specialist will respond shortly (avg. wait under 5 mins). You can also review bookings in Manage Booking.`,
-      textAr: `تم تسجيل طلبك برقم ${ticketId} (${topicObj.labelAr}). سيتواصل معك أحد ممثلي خدمة العملاء خلال دقائق. يمكنك أيضاً متابعة الحجز من صفحة إدارة الحجوزات.`,
-      textHi: `आपका टिकट ${ticketId} ("${topicObj.labelHi}") दर्ज हो गया है। हमारे ग्राहक सहायता विशेषज्ञ शीघ्र उत्तर देंगे। आप Manage Booking में भी बुकिंग देख सकते हैं।`,
-    };
-
-    setSupportMessages((prev) => [...prev, userMsg, agentReply]);
-    setSupportInput('');
   };
 
   return (
     <div className="fixed bottom-6 ltr:right-6 rtl:left-6 z-50 flex flex-col items-end">
       {/* Unified AI + Customer Support Window */}
       {isOpen && (
-        <div className="mb-3 w-[340px] sm:w-[400px] bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/40 overflow-hidden flex flex-col">
+        <div className="mb-3 w-[min(410px,calc(100vw-3rem))] max-h-[calc(100dvh-7rem)] bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant/40 overflow-y-auto flex flex-col">
           {/* Header */}
           <div className="bg-primary text-on-primary px-4 pt-3.5 pb-3">
             <div className="flex items-center justify-between mb-3">
@@ -166,9 +150,7 @@ export const ChatbotWidget = () => {
                   </h4>
                   <span className="text-[11px] text-tertiary-fixed flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed inline-block" />
-                    {activeTab === 'ai'
-                      ? isHi ? 'तुरंत AI उत्तर • 24/7' : isAr ? 'رد ذكي فوري • 24/7' : 'Instant AI • 24/7'
-                      : isHi ? 'सहायता टीम ऑनलाइन • 24/7' : isAr ? 'فريق الدعم متاح • 24/7' : 'Support Team Online • 24/7'}
+                    {t('Travel search', 'بحث السفر', 'यात्रा खोज')}
                   </span>
                 </div>
               </div>
@@ -194,7 +176,7 @@ export const ChatbotWidget = () => {
                 }`}
               >
                 <span className="material-symbols-outlined text-base">smart_toy</span>
-                <span>{isHi ? 'AI सहायक' : isAr ? 'الذكاء الاصطناعي' : 'AI Assistant'}</span>
+                <span>{isHi ? 'AI सहायक' : isAr ? 'اسأل ليلى' : 'AI Assistant'}</span>
               </button>
               <button
                 type="button"
@@ -214,7 +196,21 @@ export const ChatbotWidget = () => {
           {/* ================= TAB 1: AI ASSISTANT ================= */}
           {activeTab === 'ai' ? (
             <>
-              <div className="p-4 space-y-3 h-72 overflow-y-auto bg-surface">
+              <div className="px-4 py-2 flex flex-wrap gap-3 text-xs text-primary font-semibold">
+                <button disabled={busy} onClick={() => switchChat(null)}>+ {t('New chat','محادثة جديدة','नई चैट')}</button>
+                {authService.getToken() ?
+                  <button disabled={busy} onClick={() => recent ? setRecent(null) : history()}>
+                    {t('History','السجل','इतिहास')}
+                  </button> :
+                  <button onClick={() => browse('/signin')}>{t('Sign in','تسجيل الدخول','साइन इन')}</button>}
+              </div>
+              {recent && <div className="px-4 pb-2 max-h-24 overflow-auto shrink-0 text-xs">
+                {recent.length === 0 && t('No chats yet','مفيش محادثات لسه','कोई चैट नहीं')}
+                {recent.map(id => <button key={id} className="p-2 m-1 rounded-lg bg-primary/10" disabled={busy}
+                  onClick={() => history(id)}>{t('Chat','محادثة','चैट')} #{id}</button>)}
+              </div>}
+              {notice && <p role="alert" className="px-4 text-xs">{notice}</p>}
+              <div ref={transcript} role="log" className="relative p-4 space-y-3 min-h-32 h-72 overflow-y-auto bg-surface">
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
@@ -222,17 +218,35 @@ export const ChatbotWidget = () => {
                   >
                     <div
                       dir="auto"
-                      className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                      className={`whitespace-pre-wrap break-words min-w-0 max-w-[94%] px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
                         msg.sender === 'user'
                           ? 'bg-primary text-on-primary rounded-br-sm'
                           : 'bg-surface-container-lowest text-on-surface border border-outline-variant/30 rounded-bl-sm shadow-sm'
                       }`}
                     >
                       {msg.sender === 'user' ? msg.text : isHi ? (msg.textHi || msg.textEn) : isAr ? msg.textAr : msg.textEn}
+                      <LaylaResults offers={msg.offers} comparisons={msg.comparisons} t={t} browse={browse} />
                     </div>
                   </div>
                 ))}
 
+              </div>
+              {busy && <p role="status" className="px-4 pt-2 text-xs text-primary animate-pulse">
+                {loading ? t('Loading…','جاري التحميل…','लोड हो रहा है…') : t('Layla is working…','ليلى بتجهّز الرد…','लैला उत्तर बना रही है…')}
+              </p>}
+              <div className="px-3 py-2">
+                {retry && <button className="text-primary text-xs underline mb-2" onClick={() => { setInput(retry); setRetry(''); }}>
+                  {t('Edit previous request','عدّل طلبك السابق','अनुरोध बदलें')}
+                </button>}
+                {messages.length === 1 && <div className="flex gap-2 mb-2 flex-wrap">
+                  {[t('Find a hotel in ', 'عايز فندق في ', 'होटल खोजें '),
+                    t('Find a flight from ', 'عايز طيران من ', 'उड़ान खोजें '),
+                    t('Compare flights and hotels for ', 'قارن الطيران والفنادق لرحلة إلى ', 'उड़ान और होटल की तुलना करें ')].map(prompt =>
+                    <button key={prompt} className="text-xs border rounded-xl p-1.5 text-primary" onClick={() => setInput(prompt)}>{prompt}…</button>)}
+                </div>}
+                <p className="text-xs text-on-surface-variant">
+                  {isAr ? 'للبحث بس. متكتبش أسماء أو بيانات شخصية أو بيانات دفع.' : isHi ? 'निजी जानकारी या भुगतान विवरण न भेजें।' : 'Search only. Do not share names, personal or payment details.'}
+                </p>
                 {/* Quick Navigation & Escalation Chips */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <button
@@ -271,25 +285,28 @@ export const ChatbotWidget = () => {
               >
                 <input
                   type="text"
+                  dir="auto"
+                  aria-label={t('Message','رسالتك','संदेश')}
+                  maxLength={2500}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={isHi ? 'होटल या उड़ानों के बारे में पूछें...' : isAr ? 'اسأل ليلى عن الرحلات أو الفنادق...' : 'Ask Layla AI about flights, hotels...'}
-                  className="flex-1 px-3 py-2 rounded-xl bg-surface-container-low text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  className="min-w-0 flex-1 px-3 py-2 rounded-xl bg-surface-container-low text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
                 <button
                   type="submit"
-                  disabled={isSending}
+                  disabled={busy || !input.trim()}
                   className="w-9 h-9 rounded-xl bg-primary hover:bg-primary-container text-on-primary flex items-center justify-center transition-colors shrink-0 disabled:opacity-60"
                   aria-label="Send"
                 >
-                  <span className="material-symbols-outlined text-[18px] rtl-flip">send</span>
+                  <span className="material-symbols-outlined text-[18px] rtl-flip">{isSending ? 'hourglass_top' : 'send'}</span>
                 </button>
               </form>
             </>
           ) : (
             /* ================= TAB 2: CUSTOMER SUPPORT ================= */
             <>
-              <div className="p-3.5 space-y-3 h-72 overflow-y-auto bg-surface">
+              <div className="p-3.5 space-y-3 min-h-32 h-72 overflow-y-auto bg-surface">
                 {/* Quick Support Actions */}
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -321,89 +338,13 @@ export const ChatbotWidget = () => {
                     <span className="material-symbols-outlined text-emerald-600 text-lg">call</span>
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold text-on-surface truncate">
-                        {isHi ? 'सीधा संपर्क' : isAr ? 'اتصل بنا 24/7' : 'Direct Contact'}
-                      </p>
-                      <p className="text-[10px] text-on-surface-variant truncate" dir="ltr">
-                        +966 9200 12345
+                        {isHi ? 'सीधा संपर्क' : isAr ? 'اتصل بنا' : 'Direct Contact'}
                       </p>
                     </div>
                   </button>
                 </div>
-
-                {/* Support Topic Selector & Booking Ref */}
-                <div className="bg-white rounded-xl border border-outline-variant/30 p-2.5 space-y-2">
-                  <div className="flex flex-wrap gap-1.5">
-                    {SUPPORT_TOPICS.map((topic) => (
-                      <button
-                        key={topic.id}
-                        type="button"
-                        onClick={() => setSupportTopic(topic.id)}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                          supportTopic === topic.id
-                            ? 'bg-primary text-white'
-                            : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
-                        }`}
-                      >
-                        {isHi ? topic.labelHi : isAr ? topic.labelAr : topic.labelEn}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="text"
-                    value={bookingRef}
-                    onChange={(e) => setBookingRef(e.target.value)}
-                    placeholder={isHi ? 'बुकिंग रेफरेंस (वैकल्पिक: LT-123456)' : isAr ? 'رقم الحجز (اختياري: LT-123456)' : 'Booking Ref (optional: LT-123456)'}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-surface-container-low text-[11px] text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary/40"
-                  />
-                </div>
-
-                {/* Support Thread */}
-                <div className="space-y-2.5">
-                  {supportMessages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                    >
-                      <div
-                        dir="auto"
-                        className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
-                          msg.sender === 'user'
-                            ? 'bg-primary text-on-primary rounded-br-sm'
-                            : 'bg-white text-on-surface border border-outline-variant/30 rounded-bl-sm shadow-sm'
-                        }`}
-                      >
-                        {msg.sender === 'user'
-                          ? msg.text
-                          : isHi
-                          ? msg.textHi || msg.textEn
-                          : isAr
-                          ? msg.textAr
-                          : msg.textEn}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <p className="text-xs text-on-surface-variant">{t('Use the contact page to reach support. No ticket is created here.', 'للتواصل مع الدعم افتح صفحة اتصل بنا. الشات هنا مش بيفتح تذكرة.', 'सहायता के लिए संपर्क पेज खोलें। यहाँ टिकट नहीं बनता।')}</p>
               </div>
-
-              <form
-                onSubmit={handleSendSupport}
-                className="p-3 bg-surface-container-lowest border-t border-outline-variant/20 flex items-center gap-2"
-              >
-                <input
-                  type="text"
-                  value={supportInput}
-                  onChange={(e) => setSupportInput(e.target.value)}
-                  placeholder={isHi ? 'सहायता टीम को संदेश लिखें...' : isAr ? 'اكتب رسالتك لخدمة العملاء...' : 'Describe how support can help...'}
-                  className="flex-1 px-3 py-2 rounded-xl bg-surface-container-low text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/30"
-                />
-                <button
-                  type="submit"
-                  className="w-9 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors shrink-0"
-                  aria-label="Send to support"
-                >
-                  <span className="material-symbols-outlined text-[18px] rtl-flip">send</span>
-                </button>
-              </form>
             </>
           )}
         </div>
