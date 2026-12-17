@@ -1,0 +1,72 @@
+From c5e33dac34f0ccbe1c2541c5ca3e50ac4aaee75b Mon Sep 17 00:00:00 2001
+From: Idris <idris@laylatrip.local>
+Date: Fri, 18 Dec 2026 00:27:06 +0200
+Subject: [PATCH] Collect traveler per quoted adult
+
+---
+ .../src/pages/HotelsPage/HotelOfferModal.jsx  | 30 ++++++++++++-------
+ 1 file changed, 19 insertions(+), 11 deletions(-)
+
+diff --git a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+index 129b18f..2895dc2 100644
+--- a/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
++++ b/FrontEnd/src/pages/HotelsPage/HotelOfferModal.jsx
+@@ -13,7 +13,8 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
+ 
+   const [revalidationState, setRevalidationState] = useState('idle');
+   const [sessionId, setSessionId] = useState(null);
+-  const [guest, setGuest] = useState({ firstName: 'Mostafa', lastName: 'Ahmed', phone: '+966541234567' });
++  const guestCount = Math.max(1, (searchParams?.adultsCount || 2) * (searchParams?.roomsCount || 1));
++  const [guests, setGuests] = useState(() => Array.from({length: guestCount}, (_,i)=>({ firstName: i===0?'Mostafa':'', lastName: i===0?'Ahmed':'', phone: i===0?'+966541234567':'' })));
+   const [bookingState, setBookingState] = useState('idle');
+   const [confirmation, setConfirmation] = useState('');
+   const [bookingError, setBookingError] = useState('');
+@@ -46,17 +47,20 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
+   const handleBook = async () => {
+     setBookingState('booking'); setBookingError('');
+     try {
+-      const traveler = await createTraveler({
+-        firstName: guest.firstName, lastName: guest.lastName,
+-        dateOfBirth: '1995-05-15', nationality: 'SA',
+-        passportNumber: 'A12345678', passportExpiryDate: '2030-08-20',
+-      });
++      const travelers = [];
++      for (const g of guests) {
++        travelers.push(await createTraveler({
++          firstName: g.firstName, lastName: g.lastName,
++          dateOfBirth: '1995-05-15', nationality: 'SA',
++          passportNumber: 'A12345678', passportExpiryDate: '2030-08-20',
++        }));
++      }
+       const priced = await hotelService.priceHotelBooking(sessionId);
+       const booking = await hotelService.createHotelBooking({
+         prebookSessionId: sessionId,
+         approvedAmount: Math.round(Number(priced?.amount ?? totalAmount) * 100) / 100,
+         approvedCurrency: priced?.currency || hotel.offer.currency,
+-        travelers: [{ travelerId: traveler.id, title: 'mr', gender: 'm', phone: guest.phone, room: 1 }],
++        travelers: travelers.map((t,i)=>({ travelerId: t.id, title: 'mr', gender: 'm', phone: guests[i].phone || guests[0].phone, room: Math.floor(i/(searchParams?.adultsCount||2))+1 })),
+       }, `hotel-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+       setConfirmation(booking?.confirmationReference || `LT-${booking?.id || ''}`);
+       setBookingState('done');
+@@ -136,10 +140,14 @@ export const HotelOfferModal = ({ hotel, searchParams, onClose }) => {
+           )}
+ 
+           {revalidationState === 'valid' && bookingState !== 'done' && (
+-            <div className="grid grid-cols-2 gap-3">
+-              <input value={guest.firstName} onChange={(e)=>setGuest({...guest,firstName:e.target.value})} placeholder="First name" className="p-3 rounded-xl border border-outline-variant/30" />
+-              <input value={guest.lastName} onChange={(e)=>setGuest({...guest,lastName:e.target.value})} placeholder="Last name" className="p-3 rounded-xl border border-outline-variant/30" />
+-              <input value={guest.phone} onChange={(e)=>setGuest({...guest,phone:e.target.value})} placeholder="Phone" className="p-3 rounded-xl border border-outline-variant/30 col-span-2" />
++            <div className="space-y-3">
++              {guests.map((g,i)=>(
++                <div key={i} className="grid grid-cols-2 gap-3">
++                  <input value={g.firstName} onChange={(e)=>setGuests(guests.map((x,j)=>j===i?{...x,firstName:e.target.value}:x))} placeholder={`Guest ${i+1} first name`} className="p-3 rounded-xl border border-outline-variant/30" />
++                  <input value={g.lastName} onChange={(e)=>setGuests(guests.map((x,j)=>j===i?{...x,lastName:e.target.value}:x))} placeholder={`Guest ${i+1} last name`} className="p-3 rounded-xl border border-outline-variant/30" />
++                  <input value={g.phone} onChange={(e)=>setGuests(guests.map((x,j)=>j===i?{...x,phone:e.target.value}:x))} placeholder={`Guest ${i+1} phone`} className="p-3 rounded-xl border border-outline-variant/30 col-span-2" />
++                </div>
++              ))}
+             </div>
+           )}
+           {bookingError && <p className="text-sm text-red-600">{bookingError}</p>}
+-- 
+2.43.0
+
