@@ -131,7 +131,7 @@ export const listTravelers = () =>
 export const createAskLaylaConversation = () =>
   apiClient.post(ENDPOINTS.ASK_LAYLA.CONVERSATIONS);
 export const sendAskLaylaMessage = (conversationId, text) =>
-  apiClient.post(ENDPOINTS.ASK_LAYLA.MESSAGES(conversationId), { text });
+  apiClient.post(ENDPOINTS.ASK_LAYLA.MESSAGES(conversationId), { text }, { timeout: 240000 });
 
 // ==================== USER APIs ====================
 export const getUserProfile = () => apiClient.get(ENDPOINTS.USER.PROFILE);

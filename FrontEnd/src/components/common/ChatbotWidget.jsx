@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -42,6 +42,12 @@ export const ChatbotWidget = () => {
   const [conversationId, setConversationId] = useState(null);
   const [isSending, setIsSending] = useState(false);
 
+  const transcript = useRef(null);
+  useEffect(() => {
+    const panel = transcript.current;
+    if (panel) panel.scrollTop = messages.length > 1 ? panel.lastElementChild.offsetTop - panel.offsetTop : 0;
+  }, [messages, isOpen, activeTab]);
+
   // Customer Support tab state
   const [supportTopic, setSupportTopic] = useState('booking');
   const [bookingRef, setBookingRef] = useState('');
@@ -66,54 +72,35 @@ export const ChatbotWidget = () => {
     setInput('');
     setIsSending(true);
 
-    let botReplyEn = 'I can help you compare prices and find the best offers on LaylaTrip. Try our Hotels or Flights search above!';
-    let botReplyAr = 'أقدر أساعدك تقارن الأسعار وتلاقي أفضل العروض على ليلى تريب. جرّب البحث عن الفنادق أو الطيران!';
-    let botReplyHi = 'मैं LaylaTrip पर कीमतों की तुलना करने और बेहतरीन ऑफ़र खोजने में आपकी मदद कर सकती हूँ। ऊपर होटल या उड़ान खोज आज़माएं!';
-
+    const reply = (textEn, textAr, textHi, offers = []) => {
+      setMessages(prev => [...prev, { id: Date.now() + 1, sender: 'bot', textEn, textAr, textHi, offers }]);
+    };
     try {
-      if (authService.getToken()) {
-        let activeConvId = conversationId;
-        if (!activeConvId) {
-          const created = await createAskLaylaConversation();
-          activeConvId = created?.id;
-          if (activeConvId) setConversationId(activeConvId);
-        }
-        if (activeConvId) {
-          const turn = await sendAskLaylaMessage(activeConvId, trimmed);
-          if (turn?.text) {
-            setMessages((prev) => [
-              ...prev,
-              { id: Date.now() + 1, sender: 'bot', textEn: turn.text, textAr: turn.text, textHi: turn.text },
-            ]);
-            setIsSending(false);
-            return;
-          }
-        }
+      if (!authService.getToken()) {
+        setConversationId(null);
+        reply('Sign in to ask Layla.', 'سجّل دخولك الأول عشان تسأل ليلى.', 'लैला से पूछने के लिए साइन इन करें।');
+        return;
       }
-    } catch {
-      // Fallback to local smart concierge replies when backend AI is offline or session expired
+      const id = conversationId || (await createAskLaylaConversation())?.id;
+      if (!id) throw new Error('Conversation unavailable');
+      setConversationId(id);
+      const turn = await sendAskLaylaMessage(id, trimmed);
+      if (!turn?.text) throw new Error('Empty answer');
+      reply(turn.text, turn.text, turn.text, Array.isArray(turn.offers) ? turn.offers : []);
+    } catch (error) {
+      if ([401, 403, 404].includes(error?.status)) {
+        setConversationId(null);
+        reply('Check your sign-in and account verification.', 'راجع تسجيل الدخول وتأكيد حسابك.', 'अपना लॉगिन और खाता सत्यापन जाँचें।');
+      } else if (error?.status === 429) {
+        reply('Usage limit reached. Try later.', 'وصلنا لحد الاستخدام، جرّب بعدين.', 'उपयोग सीमा पूरी हुई। बाद में कोशिश करें।');
+      } else if (error?.status === 409) {
+        reply('A reply is in progress.', 'لسه بجهّز الرد السابق.', 'पिछला जवाब तैयार हो रहा है।');
+      } else {
+        reply('Layla could not respond. Please retry.', 'تعذر الحصول على رد من ليلى. جرّب تاني.', 'लैला जवाब नहीं दे सकी। फिर कोशिश करें।');
+      }
+    } finally {
+      setIsSending(false);
     }
-
-    const lower = trimmed.toLowerCase();
-    if (lower.includes('hotel') || lower.includes('فندق') || lower.includes('فنادق') || lower.includes('होटल')) {
-      botReplyEn = 'We have verified hotels in Dubai, Riyadh, and Cairo with Free Cancellation. You can browse Hotels anytime!';
-      botReplyAr = 'لدينا فنادق موثقة في دبي والرياض والقاهرة مع إلغاء مجاني. تقدر تتصفح صفحة الفنادق الآن!';
-      botReplyHi = 'हमारे पास दुबई, रियाद और काहिरा में मुफ़्त रद्दीकरण के साथ सत्यापित होटल हैं। आप अभी होटल पेज देख सकते हैं!';
-    } else if (lower.includes('flight') || lower.includes('طيران') || lower.includes('رحلة') || lower.includes('उड़ान') || lower.includes('फ्लाइट')) {
-      botReplyEn = 'You can compare 450+ airlines with 0% Tamara & Tabby installments right from the Flights search.';
-      botReplyAr = 'تقدر تقارن بين أكثر من 450 شركة طيران مع تقسيط 0% عبر تمارا وتابي مباشرة من بحث الطيران.';
-      botReplyHi = 'आप उड़ान खोज से ही Tamara और Tabby पर 0% किस्तों के साथ 450+ एयरलाइंस की तुलना कर सकते हैं।';
-    } else if (lower.includes('support') || lower.includes('cancel') || lower.includes('refund') || lower.includes('دعم') || lower.includes('إلغاء') || lower.includes('خدمة')) {
-      botReplyEn = 'Need help with a booking or refund? Switch to the Customer Support tab above and our team will assist you directly.';
-      botReplyAr = 'تحتاج مساعدة في حجز أو استرداد؟ تقدر تضغط على تبويب "خدمة العملاء" بالأعلى للتواصل المباشر معنا.';
-      botReplyHi = 'बुकिंग या रिफंड में मदद चाहिए? ऊपर "ग्राहक सहायता" टैब पर जाएं और हमारी टीम सीधे आपकी सहायता करेगी।';
-    }
-
-    setMessages((prev) => [
-      ...prev,
-      { id: Date.now() + 1, sender: 'bot', textEn: botReplyEn, textAr: botReplyAr, textHi: botReplyHi },
-    ]);
-    setIsSending(false);
   };
 
   const handleSendSupport = (e) => {
@@ -214,7 +201,7 @@ export const ChatbotWidget = () => {
           {/* ================= TAB 1: AI ASSISTANT ================= */}
           {activeTab === 'ai' ? (
             <>
-              <div className="p-4 space-y-3 h-72 overflow-y-auto bg-surface">
+              <div ref={transcript} role="log" className="relative p-4 space-y-3 h-72 overflow-y-auto bg-surface">
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
@@ -229,10 +216,26 @@ export const ChatbotWidget = () => {
                       }`}
                     >
                       {msg.sender === 'user' ? msg.text : isHi ? (msg.textHi || msg.textEn) : isAr ? msg.textAr : msg.textEn}
+                      {msg.offers?.map(offer => (
+                        <div key={offer.id} className="mt-2 border-t border-outline-variant/30 pt-2">
+                          <strong>{offer.itinerary?.name || (isAr ? 'رحلة طيران' : isHi ? 'उड़ान' : 'Flight')}</strong>
+                          {Array.isArray(offer.itinerary) && offer.itinerary.map((segment, index) => (
+                            <div dir="ltr" key={index}>{segment.origin} → {segment.destination} · {segment.airlineName}</div>
+                          ))}
+                          <div dir="ltr">{offer.id} · {offer.start} {offer.end && '– ' + offer.end}</div>
+                          <bdi>{offer.amount} {offer.currency}</bdi>
+                          {offer.stars != null && <span> · {offer.stars} ★</span>}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ))}
 
+              </div>
+              <div className="px-3 py-2">
+                <p className="text-xs text-on-surface-variant">
+                  {isAr ? 'للبحث بس. متكتبش أسماء أو بيانات شخصية أو بيانات دفع.' : isHi ? 'निजी जानकारी या भुगतान विवरण न भेजें।' : 'Search only. Do not share names, personal or payment details.'}
+                </p>
                 {/* Quick Navigation & Escalation Chips */}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <button
@@ -271,6 +274,7 @@ export const ChatbotWidget = () => {
               >
                 <input
                   type="text"
+                  maxLength={2500}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={isHi ? 'होटल या उड़ानों के बारे में पूछें...' : isAr ? 'اسأل ليلى عن الرحلات أو الفنادق...' : 'Ask Layla AI about flights, hotels...'}
@@ -282,7 +286,7 @@ export const ChatbotWidget = () => {
                   className="w-9 h-9 rounded-xl bg-primary hover:bg-primary-container text-on-primary flex items-center justify-center transition-colors shrink-0 disabled:opacity-60"
                   aria-label="Send"
                 >
-                  <span className="material-symbols-outlined text-[18px] rtl-flip">send</span>
+                  <span className="material-symbols-outlined text-[18px] rtl-flip">{isSending ? 'hourglass_top' : 'send'}</span>
                 </button>
               </form>
             </>

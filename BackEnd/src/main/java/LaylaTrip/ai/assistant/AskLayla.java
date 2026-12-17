@@ -180,9 +180,11 @@ class AskLayla {
     }
 
     static String filter(String text) {
-        if (text.matches("(?isu).*(passport|password|api[ _-]?key|refresh[ _-]?token|cvv|otp|باسبور|جواز سفر|كلمة المرور|رقم البطاقة).*"))
+        if (text.matches("(?isu).*(passport|password|api[ _-]?key|refresh[ _-]?token|cvv|otp|باسبور|جواز السفر|جواز سفر|بطاقة ائتمان|اسمي |my name is |मेरा नाम|كلمة المرور|رقم البطاقة).*"))
             return "[Sensitive message removed]";
-        return text.replaceAll("(?i)https?://[^\\s]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}|"
+        // Mask separated phone/card numbers as well as contiguous ASCII and Arabic digits.
+        text=text.replaceAll("(?U)(?<![\\p{L}\\d])\\+?(?:\\d[ ().‐-]?){9,}\\d(?!\\d)", "[redacted]");
+        return text.replaceAll("(?U)(?i)https?://[^\\s]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}|"
                 +"(?i:bearer)\\s+[^\\s]+|[A-Za-z0-9_-]{25,}|(?<![\\p{L}\\d])\\d{7,}(?![\\p{L}\\d])","[redacted]");
     }
 

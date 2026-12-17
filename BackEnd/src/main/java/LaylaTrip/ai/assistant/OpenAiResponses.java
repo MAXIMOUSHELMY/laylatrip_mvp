@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.*;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="app.ai.provider", havingValue="openai", matchIfMissing=true)
 class OpenAiResponses implements LanguageModel {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER).build();
