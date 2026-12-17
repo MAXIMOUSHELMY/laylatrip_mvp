@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
-import { HOTEL_OFFERS_CATALOG } from '../../constants/hotelsData';
 import { hotelService } from '../../services/hotelService';
 import { HotelsHeroSearch } from './HotelsHeroSearch';
 import { HotelSearchResults } from './HotelSearchResults';
@@ -82,32 +81,6 @@ export default function HotelsPage() {
     };
   };
 
-  const filterCatalogLocally = (params) => {
-    return HOTEL_OFFERS_CATALOG.filter((hotel) => {
-      if (params.city) {
-        const q = params.city.trim().toLowerCase();
-        const matchesCity =
-          hotel.city.toLowerCase().includes(q) ||
-          hotel.cityAr.includes(q) ||
-          hotel.country.toLowerCase().includes(q) ||
-          hotel.name.toLowerCase().includes(q);
-        if (!matchesCity) return false;
-      }
-      if (params.propertyType && params.propertyType !== 'all') {
-        if (hotel.propertyType !== params.propertyType) return false;
-      }
-      if (params.minRating && hotel.rating < params.minRating) {
-        return false;
-      }
-      if (params.freeCancellationOnly && !hotel.freeCancellation) {
-        return false;
-      }
-      if (params.breakfastIncluded && !hotel.breakfastIncluded) {
-        return false;
-      }
-      return true;
-    });
-  };
 
   const handleSearch = useCallback(async (params) => {
     setSearchParams(params);
