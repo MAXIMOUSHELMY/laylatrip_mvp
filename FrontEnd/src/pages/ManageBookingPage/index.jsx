@@ -32,12 +32,12 @@ function extractFlightAirports(booking) {
     const codes = parsed.route.match(/\b[A-Z]{3}\b/g);
     if (codes && codes.length >= 2) {
       origin = origin || codes[0];
-      destination = destination || codes[codes.length - 1];
+      destination = destination || codes[1];
     }
   }
   if (Array.isArray(parsed?.segments) && parsed.segments.length > 0) {
     origin = origin || parsed.segments[0]?.origin || '';
-    destination = destination || parsed.segments[parsed.segments.length - 1]?.destination || '';
+    destination = destination || parsed.segments.find(x=>(x.sliceOrder??1)===1)?.destination || parsed.segments[0]?.destination || '';
   }
   return {
     origin: origin || 'RUH',

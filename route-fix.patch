@@ -1,0 +1,31 @@
+From 6d17145d14868aa2bf4b29418cd32af1a5f163a1 Mon Sep 17 00:00:00 2001
+From: Idris <idris@laylatrip.local>
+Date: Fri, 18 Dec 2026 01:08:16 +0200
+Subject: [PATCH] Fix booking destination for round trips
+
+---
+ FrontEnd/src/pages/ManageBookingPage/index.jsx | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/FrontEnd/src/pages/ManageBookingPage/index.jsx b/FrontEnd/src/pages/ManageBookingPage/index.jsx
+index a61015b..1f576c0 100644
+--- a/FrontEnd/src/pages/ManageBookingPage/index.jsx
++++ b/FrontEnd/src/pages/ManageBookingPage/index.jsx
+@@ -32,12 +32,12 @@ function extractFlightAirports(booking) {
+     const codes = parsed.route.match(/\b[A-Z]{3}\b/g);
+     if (codes && codes.length >= 2) {
+       origin = origin || codes[0];
+-      destination = destination || codes[codes.length - 1];
++      destination = destination || codes[1];
+     }
+   }
+   if (Array.isArray(parsed?.segments) && parsed.segments.length > 0) {
+     origin = origin || parsed.segments[0]?.origin || '';
+-    destination = destination || parsed.segments[parsed.segments.length - 1]?.destination || '';
++    destination = destination || parsed.segments.find(x=>(x.sliceOrder??1)===1)?.destination || parsed.segments[0]?.destination || '';
+   }
+   return {
+     origin: origin || 'RUH',
+-- 
+2.43.0
+
