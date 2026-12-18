@@ -1,0 +1,185 @@
+diff --git a/FrontEnd/src/App.js b/FrontEnd/src/App.js
+index 1ed6a3b..a60b5fa 100644
+--- a/FrontEnd/src/App.js
++++ b/FrontEnd/src/App.js
+@@ -13,6 +13,7 @@ import InfoPage from './pages/InfoPage';
+ import SignInPage from './pages/SignInPage';
+ import RegisterPage from './pages/RegisterPage';
+ import VerifyOTPPage from './pages/VerifyOTPPage';
++import ForgotPasswordPage from './pages/ForgotPasswordPage';
+ import OAuthCallbackPage from './pages/OAuthCallbackPage';
+ import ChatbotWidget from './components/common/ChatbotWidget';
+ 
+@@ -32,6 +33,8 @@ function App() {
+         <Route path="/checkout" element={<CheckoutPage />} />
+         <Route path="/signin" element={<SignInPage />} />
+         <Route path="/register" element={<RegisterPage />} />
++        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
++        <Route path="/reset-password" element={<ForgotPasswordPage />} />
+         <Route path="/verify-otp" element={<VerifyOTPPage />} />
+         <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
+ 
+diff --git a/FrontEnd/src/pages/ForgotPasswordPage/index.jsx b/FrontEnd/src/pages/ForgotPasswordPage/index.jsx
+new file mode 100644
+index 0000000..08ce787
+--- /dev/null
++++ b/FrontEnd/src/pages/ForgotPasswordPage/index.jsx
+@@ -0,0 +1,63 @@
++import React, { useState } from 'react';
++import { Link, useNavigate } from 'react-router-dom';
++import { useTranslation } from 'react-i18next';
++import { authService } from '../../services/authService';
++
++export default function ForgotPasswordPage() {
++  const { t, i18n } = useTranslation();
++  const ar = i18n.language?.startsWith('ar');
++  const navigate = useNavigate();
++  const [step, setStep] = useState(1);
++  const [email, setEmail] = useState('');
++  const [code, setCode] = useState('');
++  const [password, setPassword] = useState('');
++  const [confirm, setConfirm] = useState('');
++  const [loading, setLoading] = useState(false);
++  const [error, setError] = useState('');
++  const [sent, setSent] = useState(false);
++
++  const request = async (e) => {
++    e.preventDefault(); setLoading(true); setError('');
++    try { await authService.requestPasswordReset(email.trim()); setSent(true); setStep(2); }
++    catch (err) { setError(err?.message || t('validation.genericError')); }
++    finally { setLoading(false); }
++  };
++  const reset = async (e) => {
++    e.preventDefault(); setError('');
++    if (!/^\d{7}$/.test(code)) return setError(ar ? 'ادخل الكود المكون من 7 أرقام' : 'Enter the 7-digit code');
++    if (password.length < 8) return setError(ar ? 'كلمة المرور 8 حروف على الأقل' : 'Password must be at least 8 characters');
++    if (password !== confirm) return setError(ar ? 'كلمتا المرور مش زي بعض' : 'Passwords do not match');
++    setLoading(true);
++    try { await authService.confirmPasswordReset(email.trim(), code, password); navigate('/signin'); }
++    catch (err) { setError(err?.message || t('validation.genericError')); }
++    finally { setLoading(false); }
++  };
++  const input = 'w-full py-2.5 px-4 rounded-xl border border-[#c1c6d6] text-sm outline-none focus:ring-2 focus:ring-[#005ab6]/30';
++  return (
++    <div className="min-h-screen flex items-center justify-center bg-[#f9f9ff] px-4 py-8">
++      <div className="w-full max-w-[480px] bg-white rounded-2xl shadow-xl px-6 sm:px-10 py-10">
++        <h1 className="text-2xl font-bold text-center text-[#021c3a] mb-2">{ar ? 'استعادة كلمة المرور' : 'Reset your password'}</h1>
++        <p className="text-sm text-[#414753] text-center mb-6">{step === 1
++          ? (ar ? 'اكتب إيميلك وهنبعت لك كود من 7 أرقام، صالح لمدة 10 دقائق.' : 'Enter your email and we will send a 7-digit code, valid for 10 minutes.')
++          : (ar ? 'ادخل الكود اللي وصلك وكلمة المرور الجديدة. الكود صالح لمدة 10 دقائق.' : 'Enter the code and your new password. The code is valid for 10 minutes.')}</p>
++        {sent && step === 2 && <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-3 mb-4 text-sm text-center">{ar ? 'لو الإيميل مسجل، الكود هيوصلك دلوقتي.' : 'If the email is registered, the code is on its way.'}</div>}
++        {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 mb-4 text-sm text-center">{error}</div>}
++        {step === 1 ? (
++          <form onSubmit={request} className="space-y-4">
++            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@example.com" className={input} />
++            <button disabled={loading} className="w-full py-3.5 rounded-xl bg-[#005ab6] text-white font-semibold text-sm disabled:opacity-70">{loading ? '…' : (ar ? 'ابعت الكود' : 'Send code')}</button>
++          </form>
++        ) : (
++          <form onSubmit={reset} className="space-y-4">
++            <input inputMode="numeric" maxLength={7} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="1234567" className={`${input} text-center tracking-[0.4em] font-bold`} dir="ltr" />
++            <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder={ar ? 'كلمة المرور الجديدة' : 'New password'} className={input} />
++            <input type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder={ar ? 'أكد كلمة المرور' : 'Confirm password'} className={input} />
++            <button disabled={loading} className="w-full py-3.5 rounded-xl bg-[#005ab6] text-white font-semibold text-sm disabled:opacity-70">{loading ? '…' : (ar ? 'غير كلمة المرور' : 'Reset password')}</button>
++            <button type="button" onClick={request} className="w-full text-xs text-[#005ab6] font-semibold hover:underline">{ar ? 'ابعت الكود تاني' : 'Resend code'}</button>
++          </form>
++        )}
++        <p className="text-center text-sm mt-6"><Link to="/signin" className="text-[#005ab6] font-semibold hover:underline">{ar ? 'ارجع لتسجيل الدخول' : 'Back to sign in'}</Link></p>
++      </div>
++    </div>
++  );
++}
+diff --git a/FrontEnd/src/pages/RegisterPage/index.jsx b/FrontEnd/src/pages/RegisterPage/index.jsx
+index 842a2a8..c906e38 100644
+--- a/FrontEnd/src/pages/RegisterPage/index.jsx
++++ b/FrontEnd/src/pages/RegisterPage/index.jsx
+@@ -86,10 +86,10 @@ export default function RegisterPage() {
+         localStorage.setItem('userEmail', res?.email || payload.email);
+         if (res?.fullName) localStorage.setItem('userFullName', res.fullName);
+         setSuccessAlert(true);
+-        setTimeout(() => navigate('/'), 1000);
++        setTimeout(() => navigate('/verify-otp', { state: { email: payload.email } }), 800);
+       } else {
+         setSuccessAlert(true);
+-        setTimeout(() => navigate('/signin'), 1200);
++        setTimeout(() => navigate('/verify-otp', { state: { email: payload.email } }), 800);
+       }
+     } catch (err) {
+       setErrors({ form: err?.message || t('validation.genericError') });
+diff --git a/FrontEnd/src/pages/SignInPage/index.jsx b/FrontEnd/src/pages/SignInPage/index.jsx
+index f30d2cb..d017e57 100644
+--- a/FrontEnd/src/pages/SignInPage/index.jsx
++++ b/FrontEnd/src/pages/SignInPage/index.jsx
+@@ -192,6 +192,7 @@ export default function SignInPage() {
+                     </span>
+                   </button>
+                 </div>
++                <div className="text-end mt-1"><a href="/forgot-password" className="text-xs text-[#005ab6] font-semibold hover:underline">{t('auth.forgotPassword', isAr ? 'نسيت كلمة المرور؟' : 'Forgot password?')}</a></div>
+                 {errors.password && (
+                   <p className="text-xs text-red-500 mt-1">{errors.password}</p>
+                 )}
+diff --git a/FrontEnd/src/pages/VerifyOTPPage/index.jsx b/FrontEnd/src/pages/VerifyOTPPage/index.jsx
+index 2e5f485..bf04b09 100644
+--- a/FrontEnd/src/pages/VerifyOTPPage/index.jsx
++++ b/FrontEnd/src/pages/VerifyOTPPage/index.jsx
+@@ -11,7 +11,6 @@ import { useCountdown } from '../../hooks/useCountdown';
+  */
+ 
+ const OTP_LENGTH = 7;
+-const DEMO_PASSKEY = '8392014';
+ 
+ export default function VerifyOTPPage() {
+   const navigate = useNavigate();
+@@ -66,12 +65,6 @@ export default function VerifyOTPPage() {
+     inputRefs.current[focusIdx]?.focus();
+   }, []);
+ 
+-  /* ---- auto-fill demo passkey ---- */
+-  const handleAutoFill = () => {
+-    const newOtp = DEMO_PASSKEY.split('');
+-    setOtp(newOtp);
+-    inputRefs.current[OTP_LENGTH - 1]?.focus();
+-  };
+ 
+   /* ---- submit ---- */
+   const handleVerify = async () => {
+@@ -178,27 +171,6 @@ export default function VerifyOTPPage() {
+             </span>
+           </div>
+ 
+-          {/* Demo passkey */}
+-          <div className="flex items-center justify-between mb-5">
+-            <p className="text-xs text-[#414753]">
+-              <span className="material-symbols-outlined align-middle ltr:mr-1 rtl:ml-1" style={{ fontSize: 14 }}>
+-                key
+-              </span>
+-              {t('verify.demoPasskey')}{' '}
+-              <span className="font-bold text-[#021c3a]">{DEMO_PASSKEY}</span>
+-            </p>
+-            <button
+-              type="button"
+-              onClick={handleAutoFill}
+-              className="flex items-center gap-1 text-xs font-semibold text-[#005ab6] hover:text-[#0472e3] transition"
+-            >
+-              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>
+-                bolt
+-              </span>
+-              {t('verify.autoFillCode')}
+-            </button>
+-          </div>
+-
+           {/* OTP Inputs */}
+           <div className="flex justify-center gap-2.5 sm:gap-3 mb-4" onPaste={handlePaste} dir="ltr">
+             {otp.map((digit, i) => (
+diff --git a/FrontEnd/src/services/authService.js b/FrontEnd/src/services/authService.js
+index 2497f65..6042141 100644
+--- a/FrontEnd/src/services/authService.js
++++ b/FrontEnd/src/services/authService.js
+@@ -34,6 +34,8 @@ export const authService = {
+     return apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST);
+   },
+ 
++  requestPasswordReset(email) { return apiClient.post(ENDPOINTS.AUTH.PASSWORD_RESET_REQUEST, { email }); },
++  confirmPasswordReset(email, code, password) { return apiClient.post(ENDPOINTS.AUTH.PASSWORD_RESET_CONFIRM, { email, code, password }); },
+   getProfile() {
+     return apiClient.get(ENDPOINTS.USER.PROFILE);
+   },

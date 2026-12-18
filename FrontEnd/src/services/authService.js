@@ -34,6 +34,8 @@ export const authService = {
     return apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST);
   },
 
+  requestPasswordReset(email) { return apiClient.post(ENDPOINTS.AUTH.PASSWORD_RESET_REQUEST, { email }); },
+  confirmPasswordReset(email, code, password) { return apiClient.post(ENDPOINTS.AUTH.PASSWORD_RESET_CONFIRM, { email, code, password }); },
   getProfile() {
     return apiClient.get(ENDPOINTS.USER.PROFILE);
   },

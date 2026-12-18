@@ -86,10 +86,10 @@ export default function RegisterPage() {
         localStorage.setItem('userEmail', res?.email || payload.email);
         if (res?.fullName) localStorage.setItem('userFullName', res.fullName);
         setSuccessAlert(true);
-        setTimeout(() => navigate('/'), 1000);
+        setTimeout(() => navigate('/verify-otp', { state: { email: payload.email } }), 800);
       } else {
         setSuccessAlert(true);
-        setTimeout(() => navigate('/signin'), 1200);
+        setTimeout(() => navigate('/verify-otp', { state: { email: payload.email } }), 800);
       }
     } catch (err) {
       setErrors({ form: err?.message || t('validation.genericError') });

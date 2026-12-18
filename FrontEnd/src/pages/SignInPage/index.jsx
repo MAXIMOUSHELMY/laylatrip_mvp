@@ -192,6 +192,7 @@ export default function SignInPage() {
                     </span>
                   </button>
                 </div>
+                <div className="text-end mt-1"><a href="/forgot-password" className="text-xs text-[#005ab6] font-semibold hover:underline">{t('auth.forgotPassword', isAr ? 'نسيت كلمة المرور؟' : 'Forgot password?')}</a></div>
                 {errors.password && (
                   <p className="text-xs text-red-500 mt-1">{errors.password}</p>
                 )}

@@ -11,7 +11,6 @@ import { useCountdown } from '../../hooks/useCountdown';
  */
 
 const OTP_LENGTH = 7;
-const DEMO_PASSKEY = '8392014';
 
 export default function VerifyOTPPage() {
   const navigate = useNavigate();
@@ -66,12 +65,6 @@ export default function VerifyOTPPage() {
     inputRefs.current[focusIdx]?.focus();
   }, []);
 
-  /* ---- auto-fill demo passkey ---- */
-  const handleAutoFill = () => {
-    const newOtp = DEMO_PASSKEY.split('');
-    setOtp(newOtp);
-    inputRefs.current[OTP_LENGTH - 1]?.focus();
-  };
 
   /* ---- submit ---- */
   const handleVerify = async () => {
@@ -176,27 +169,6 @@ export default function VerifyOTPPage() {
             <span className="text-[10px] font-bold text-[#006576] bg-[#aaedff]/40 px-2 py-1 rounded-full">
               {t('verify.gccActive')}
             </span>
-          </div>
-
-          {/* Demo passkey */}
-          <div className="flex items-center justify-between mb-5">
-            <p className="text-xs text-[#414753]">
-              <span className="material-symbols-outlined align-middle ltr:mr-1 rtl:ml-1" style={{ fontSize: 14 }}>
-                key
-              </span>
-              {t('verify.demoPasskey')}{' '}
-              <span className="font-bold text-[#021c3a]">{DEMO_PASSKEY}</span>
-            </p>
-            <button
-              type="button"
-              onClick={handleAutoFill}
-              className="flex items-center gap-1 text-xs font-semibold text-[#005ab6] hover:text-[#0472e3] transition"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>
-                bolt
-              </span>
-              {t('verify.autoFillCode')}
-            </button>
           </div>
 
           {/* OTP Inputs */}
