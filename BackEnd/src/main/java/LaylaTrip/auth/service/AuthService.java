@@ -133,11 +133,13 @@ public class AuthService {
     }
 
     /**
-     * Google sign-in after ID-token validation. Existing linked identity logs
-     * in; a brand-new email creates a verified ACTIVE account; an existing
-     * password account with the same email is NEVER auto-linked (409) — the
-     * owner must sign in with their password first (linking is a separate,
-     * authenticated step).
+     * Google sign-in after ID-token validation (email_verified=true enforced
+     * by GoogleOAuthService). Linked identity logs in; a verified Google
+     * email matching an existing account links to it (activating a
+     * pending/unverified account, since Google proved mailbox ownership);
+     * a brand-new email creates a verified ACTIVE account. Only a
+     * conflicting different Google subject already linked to that account
+     * is rejected.
      */
     @Transactional
     public AuthResponse googleLogin(String subject, String rawEmail, String name) {
@@ -149,10 +151,24 @@ public class AuthService {
         if (!linked.isEmpty()) {
             user = userRepository.findById(linked.getFirst())
                     .orElseThrow(InvalidCredentialsException::new);
-        } else {
-            if (userRepository.existsByEmail(email)) {
+        } else if (userRepository.findByEmail(email).isPresent()) {
+            user = userRepository.findByEmail(email).get();
+            var existingSubjects = jdbc.query(
+                "SELECT subject FROM oauth_identities WHERE provider='google' AND user_id=?",
+                (rs, i) -> rs.getString(1), user.getId());
+            if (!existingSubjects.isEmpty() && !existingSubjects.contains(subject)) {
                 throw new EmailAlreadyExistsException();
             }
+            // Google verified the mailbox: activate pending/unverified,
+            // never resurrect SUSPENDED/DEACTIVATED (checked below).
+            jdbc.update("UPDATE users SET email_verified_at=COALESCE(email_verified_at, now()), "
+                    + "account_state=CASE WHEN account_state IN ('PENDING','LEGACY') "
+                    + "THEN 'ACTIVE' ELSE account_state END WHERE id=?", user.getId());
+            if (existingSubjects.isEmpty()) {
+                jdbc.update("INSERT INTO oauth_identities(provider,subject,user_id) VALUES ('google',?,?)",
+                        subject, user.getId());
+            }
+        } else {
             Role role = roleRepository.findByName("USER")
                     .orElseThrow(() -> new IllegalStateException("Default role not found"));
             user = new User();

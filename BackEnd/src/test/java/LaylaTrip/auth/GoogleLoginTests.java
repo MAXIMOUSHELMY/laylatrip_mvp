@@ -38,11 +38,40 @@ class GoogleLoginTests {
         return u;
     }
 
-    @Test void existingPasswordAccountIsNeverAutoLinked() {
+    @Test void existingVerifiedAccountLinksAndLogsIn() {
+        User u = user(7, "a@example.com");
         when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-1"))).thenReturn(List.of());
-        when(users.existsByEmail("a@example.com")).thenReturn(true);
+        when(users.findByEmail("a@example.com")).thenReturn(Optional.of(u));
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(7L))).thenReturn(List.of());
+        when(sessions.state(7L)).thenReturn("ACTIVE");
+        when(sessions.open(7L)).thenReturn(new AccountSessions.Session(UUID.randomUUID(), 7, "refresh"));
+        when(jwt.generateToken(eq(u), any())).thenReturn("jwt");
+        var res = auth.googleLogin("sub-1", "A@Example.com", "A");
+        assertEquals("jwt", res.token());
+        verify(jdbc).update(contains("INSERT INTO oauth_identities"), eq("sub-1"), eq(7L));
+    }
+
+    @Test void existingPendingAccountActivatesAndLinks() {
+        User u = user(8, "p@example.com");
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-3"))).thenReturn(List.of());
+        when(users.findByEmail("p@example.com")).thenReturn(Optional.of(u));
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(8L))).thenReturn(List.of());
+        when(sessions.state(8L)).thenReturn("ACTIVE");
+        when(sessions.open(8L)).thenReturn(new AccountSessions.Session(UUID.randomUUID(), 8, "refresh"));
+        when(jwt.generateToken(eq(u), any())).thenReturn("jwt");
+        var res = auth.googleLogin("sub-3", "p@example.com", "P");
+        assertEquals(8L, res.id());
+        verify(jdbc).update(contains("PENDING"), eq(8L));
+        verify(jdbc).update(contains("INSERT INTO oauth_identities"), eq("sub-3"), eq(8L));
+    }
+
+    @Test void conflictingGoogleSubjectIsRejected() {
+        User u = user(7, "a@example.com");
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-other"))).thenReturn(List.of());
+        when(users.findByEmail("a@example.com")).thenReturn(Optional.of(u));
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(7L))).thenReturn(List.of("sub-1"));
         assertThrows(EmailAlreadyExistsException.class,
-                () -> auth.googleLogin("sub-1", "A@Example.com", "A"));
+                () -> auth.googleLogin("sub-other", "a@example.com", "A"));
         verify(sessions, never()).open(anyLong());
     }
 
@@ -60,7 +89,7 @@ class GoogleLoginTests {
 
     @Test void newGoogleUserCreatedVerifiedAndLinked() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-2"))).thenReturn(List.of());
-        when(users.existsByEmail("b@example.com")).thenReturn(false);
+        when(users.findByEmail("b@example.com")).thenReturn(Optional.empty());
         Role r = new Role(); r.setName("USER");
         when(roles.findByName("USER")).thenReturn(Optional.of(r));
         when(users.saveAndFlush(any())).thenAnswer(i -> {
