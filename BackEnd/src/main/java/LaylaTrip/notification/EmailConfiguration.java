@@ -83,6 +83,37 @@ class EmailConfiguration {
         };
     }
 
+    @Bean
+    @Profile("!test")
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="app.email.mode", havingValue="brevo")
+    EmailService brevo(@Value("${app.email.approved:false}") boolean approved,
+            @Value("${app.email.brevo-key:}") String apiKey,
+            @Value("${app.email.password:}") String fallbackKey,
+            @Value("${app.email.from:}") String from) {
+        String key = apiKey.isBlank() ? fallbackKey : apiKey;
+        if (!approved || key.isBlank() || from.isBlank()) {
+            throw new IllegalStateException("Brevo delivery requires explicit operator approval and configuration");
+        }
+        String senderEmail = from.replaceAll(".*<([^>]+)>.*", "$1").trim();
+        String senderName = from.contains("<") ? from.substring(0, from.indexOf('<')).trim() : "LaylaTrip";
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        return (recipient, subject, html, id) -> {
+            String body = "{\"sender\":{\"name\":" + json(senderName) + ",\"email\":" + json(senderEmail)
+                + "},\"to\":[{\"email\":" + json(recipient) + "}],\"subject\":" + json(subject)
+                + ",\"htmlContent\":" + json(html) + "}";
+            var request = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/smtp/email"))
+                .timeout(Duration.ofSeconds(10))
+                .header("api-key", key)
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("Brevo delivery failed with status " + response.statusCode() + ": " + response.body().substring(0, Math.min(300, response.body().length())));
+            }
+        };
+    }
+
     private static String json(String value) {
         StringBuilder out = new StringBuilder("\"");
         for (char c : value.toCharArray()) {

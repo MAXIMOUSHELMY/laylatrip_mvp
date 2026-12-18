@@ -12,3 +12,7 @@ Email/password register+login, JWT refresh rotation, OTP verification and passwo
 
 ## Apple
 Hidden until REACT_APP_APPLE_CLIENT_ID set. Requires Apple Developer Program: App ID with Sign in with Apple, Services ID (APPLE_CLIENT_ID), Team ID, Key ID + .p8 private key (APPLE_PRIVATE_KEY, Render only), redirect URI <origin>/oauth/callback?provider=apple.
+
+
+## Email to any recipient (free)
+Resend without a verified domain only sends to the account owner. Free alternative: Brevo (300/day) with a single verified sender, no domain needed: verify sender in Brevo, complete account/phone verification, create API key, then set EMAIL_MODE=brevo, BREVO_API_KEY (secret, Render only), SMTP_FROM='LaylaTrip <verified-sender>', SMTP_SEND_APPROVED=true. Long term: verify an owned domain in Resend/Brevo for deliverability.
