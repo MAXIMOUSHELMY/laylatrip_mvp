@@ -27,19 +27,22 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AccountSessions accountSessions;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final String dummyPasswordHash;
 
     public AuthService(
             UserRepository userRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService, AccountSessions accountSessions) {
+            JwtService jwtService, AccountSessions accountSessions,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
 
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.accountSessions = accountSessions;
+        this.jdbc = jdbc;
         this.dummyPasswordHash =
                 passwordEncoder.encode("unused-login-placeholder");
     }
@@ -127,6 +130,48 @@ public class AuthService {
         AccountSessions.Session session = accountSessions.rotate(token);
         if (session == null || Set.of("DEACTIVATED","SUSPENDED").contains(accountSessions.state(session.user()))) return null;
         return userRepository.findById(session.user()).map(user -> buildResponse(user, session)).orElse(null);
+    }
+
+    /**
+     * Google sign-in after ID-token validation. Existing linked identity logs
+     * in; a brand-new email creates a verified ACTIVE account; an existing
+     * password account with the same email is NEVER auto-linked (409) — the
+     * owner must sign in with their password first (linking is a separate,
+     * authenticated step).
+     */
+    @Transactional
+    public AuthResponse googleLogin(String subject, String rawEmail, String name) {
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+        var linked = jdbc.query(
+            "SELECT user_id FROM oauth_identities WHERE provider='google' AND subject=?",
+            (rs, i) -> rs.getLong(1), subject);
+        User user;
+        if (!linked.isEmpty()) {
+            user = userRepository.findById(linked.getFirst())
+                    .orElseThrow(InvalidCredentialsException::new);
+        } else {
+            if (userRepository.existsByEmail(email)) {
+                throw new EmailAlreadyExistsException();
+            }
+            Role role = roleRepository.findByName("USER")
+                    .orElseThrow(() -> new IllegalStateException("Default role not found"));
+            user = new User();
+            user.setFullName(name == null || name.isBlank() ? email : name.trim());
+            user.setEmail(email);
+            // Unusable random password: Google-only account, no password login.
+            user.setPasswordHash(passwordEncoder.encode(
+                    java.util.UUID.randomUUID() + java.util.UUID.randomUUID().toString()));
+            user.setRoles(new HashSet<>(Set.of(role)));
+            user = userRepository.saveAndFlush(user);
+            jdbc.update("UPDATE users SET email_verified_at=now(), account_state='ACTIVE' WHERE id=?",
+                    user.getId());
+            jdbc.update("INSERT INTO oauth_identities(provider,subject,user_id) VALUES ('google',?,?)",
+                    subject, user.getId());
+        }
+        if (Set.of("DEACTIVATED", "SUSPENDED").contains(accountSessions.state(user.getId()))) {
+            throw new InvalidCredentialsException();
+        }
+        return buildResponse(user, accountSessions.open(user.getId()));
     }
 
     private AuthResponse buildResponse(User user, AccountSessions.Session session) {

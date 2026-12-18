@@ -2,6 +2,7 @@ package LaylaTrip.auth.controller;
 
 import LaylaTrip.auth.dto.*;
 import LaylaTrip.auth.service.AuthService;
+import LaylaTrip.auth.oauth.GoogleOAuthService;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -17,11 +18,13 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final GoogleOAuthService googleOAuth;
     private final boolean legacyRegistration;
 
-    public AuthController(AuthService authService,
+    public AuthController(AuthService authService, GoogleOAuthService googleOAuth,
             @org.springframework.beans.factory.annotation.Value("${app.auth.legacy-registration:false}") boolean legacyRegistration) {
         this.authService = authService;
+        this.googleOAuth = googleOAuth;
         this.legacyRegistration = legacyRegistration;
     }
 
@@ -36,6 +39,20 @@ public class AuthController {
             // The public response is indistinguishable from a newly accepted request.
         }
         return ResponseEntity.accepted().build();
+    }
+
+    public record GoogleCallback(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=2048) String code,
+            @jakarta.validation.constraints.Size(max=512) String redirectUri,
+            @jakarta.validation.constraints.Size(max=256) String codeVerifier,
+            @jakarta.validation.constraints.Size(max=256) String nonce) {
+        @Override public String toString() { return "GoogleCallback[redacted]"; }
+    }
+
+    @PostMapping("/oauth/google/callback")
+    public ResponseEntity<AuthResponse> googleCallback(@Valid @RequestBody GoogleCallback body) {
+        return ResponseEntity.ok(googleOAuth.callback(new GoogleOAuthService.Callback(
+                body.code(), body.redirectUri(), body.codeVerifier(), body.nonce())));
     }
 
     @PostMapping("/login")

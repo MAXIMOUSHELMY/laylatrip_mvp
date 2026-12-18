@@ -31,22 +31,20 @@ export default function OAuthCallbackPage() {
       }
 
       const provider = searchParams.get('provider') || 'google';
-      const directToken = searchParams.get('token') || searchParams.get('accessToken');
-      const refreshToken = searchParams.get('refreshToken');
-      const emailParam = searchParams.get('email');
-      const fullNameParam = searchParams.get('fullName');
-      const requiresOtp = searchParams.get('requiresOtp') === 'true';
       const code = searchParams.get('code');
+      const saved = JSON.parse(sessionStorage.getItem('googleOAuth') || '{}');
+      sessionStorage.removeItem('googleOAuth');
+      if (provider === 'google' && (!saved.state || searchParams.get('state') !== saved.state)) {
+        if (!cancelled) setError(isAr ? 'انتهت جلسة تسجيل الدخول، حاول تاني' : 'Sign-in session expired, please try again');
+        return;
+      }
 
       try {
-        let token = directToken;
-        let refresh = refreshToken;
-        let email = emailParam;
-        let fullName = fullNameParam;
-        let otpRequired = requiresOtp;
-
-        if (!token && code) {
-          const res = await authService.exchangeOAuthCode(provider, code);
+        let token; let refresh; let email; let fullName; let otpRequired = false;
+        if (code) {
+          const res = await authService.exchangeOAuthCode(provider, code, {
+            codeVerifier: saved.verifier, nonce: saved.nonce,
+          });
           token = res?.token || res?.accessToken;
           refresh = res?.refreshToken;
           email = res?.email || email;

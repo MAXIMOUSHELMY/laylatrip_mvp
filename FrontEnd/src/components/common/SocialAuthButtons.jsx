@@ -28,7 +28,9 @@ export const SocialAuthButtons = ({ onGoogleClick, onAppleClick }) => {
 
     setBusyProvider(provider);
     try {
-      const url = authService.getOAuthRedirectUrl(provider);
+      const url = provider === 'google' && googleConfigured
+        ? await authService.getGoogleOAuthUrl()
+        : authService.getOAuthRedirectUrl(provider);
       if (provider === 'google' && url.startsWith('https://accounts.google.com')) {
         window.location.href = url;
         return;
