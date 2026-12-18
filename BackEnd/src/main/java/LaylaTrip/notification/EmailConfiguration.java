@@ -6,6 +6,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import java.util.Properties;
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
 
 @Configuration
 @EnableScheduling
@@ -50,5 +53,48 @@ class EmailConfiguration {
             message.setContent(html, "text/html; charset=UTF-8");
             Transport.send(message, username, password);
         };
+    }
+
+    @Bean
+    @Profile("!test")
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="app.email.mode", havingValue="resend")
+    EmailService resend(@Value("${app.email.approved:false}") boolean approved,
+            @Value("${app.email.resend-key:}") String apiKey,
+            @Value("${app.email.password:}") String fallbackKey,
+            @Value("${app.email.from:}") String from) {
+        String key = apiKey.isBlank() ? fallbackKey : apiKey;
+        if (!approved || key.isBlank() || from.isBlank()) {
+            throw new IllegalStateException("Resend delivery requires explicit operator approval and configuration");
+        }
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        return (recipient, subject, html, id) -> {
+            String body = "{\"from\":" + json(from) + ",\"to\":[" + json(recipient)
+                + "],\"subject\":" + json(subject) + ",\"html\":" + json(html) + "}";
+            var request = HttpRequest.newBuilder(URI.create("https://api.resend.com/emails"))
+                .timeout(Duration.ofSeconds(10))
+                .header("Authorization", "Bearer " + key)
+                .header("Content-Type", "application/json")
+                .header("Idempotency-Key", id.toString())
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+            var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("Resend delivery failed with status " + response.statusCode());
+            }
+        };
+    }
+
+    private static String json(String value) {
+        StringBuilder out = new StringBuilder("\"");
+        for (char c : value.toCharArray()) {
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> { if (c < 0x20) out.append(String.format("\\u%04x", (int) c)); else out.append(c); }
+            }
+        }
+        return out.append('"').toString();
     }
 }
