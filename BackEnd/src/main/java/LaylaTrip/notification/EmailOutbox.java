@@ -18,6 +18,7 @@ import java.util.*;
 
 @Service
 public class EmailOutbox {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EmailOutbox.class);
     private static final byte[] EMPTY = new byte[0];
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -52,6 +53,7 @@ public class EmailOutbox {
                 INSERT INTO email_outbox(id,dedupe_key,payload,template,available_at,created_at,expires_at,otp_id)
                 VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING
                 """, id, dedupe, payload, template, timestamp(clock.instant()), timestamp(clock.instant()), timestamp(expires), otp);
+        log.info("email enqueued id={} template={}", id, template);
     }
 
     @Scheduled(fixedDelayString = "${app.email.poll-ms:2000}")
@@ -68,16 +70,17 @@ public class EmailOutbox {
                      OR EXISTS(SELECT 1 FROM bookings b WHERE b.id=e.business_booking_id AND b.status<>'CONFIRMED'))
                     ORDER BY e.available_at,e.id LIMIT 200 FOR UPDATE OF e SKIP LOCKED)
                 """, EMPTY, timestamp(now));
+        for (int batch = 0; batch < 20; batch++) {
         UUID lease = UUID.randomUUID();
         var queue = jdbc.query("""
                 UPDATE email_outbox SET state='SENDING', attempts=attempts+1, available_at=?,lease_id=?
                 WHERE id=(SELECT id FROM email_outbox WHERE state IN ('PENDING','SENDING') AND available_at<=?
-                    AND (expires_at IS NULL OR expires_at>?) ORDER BY available_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+                    AND (expires_at IS NULL OR expires_at>?) ORDER BY (template IN ('VERIFY','RESET','OTP')) DESC, available_at LIMIT 1 FOR UPDATE SKIP LOCKED)
                 RETURNING id,template,payload,attempts,lease_id
                 """, (rs, row) -> new Delivery(rs.getObject(1, UUID.class), rs.getString(2), rs.getBytes(3),
                 rs.getInt(4), rs.getObject(5, UUID.class)), timestamp(now.plusSeconds(120)), lease,
                 timestamp(now), timestamp(now));
-        if (queue.isEmpty()) return;
+        if (queue.isEmpty()) break;
         Delivery item = queue.getFirst();
         try {
             boolean open = Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -88,14 +91,19 @@ public class EmailOutbox {
                             WHERE c.id=e.checkout_id AND (c.state<>'OPEN' OR NOT u.checkout_reminders))
                         AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.id=e.business_booking_id AND b.status<>'CONFIRMED'))
                     """, Boolean.class, item.id(), item.lease(), timestamp(clock.instant())));
-            if (!open) return;
+            if (!open) continue;
             var payload = json.readValue(crypt(item.id(), item.encrypted(), false), Payload.class);
             var email = EmailTemplates.render(item.template(), payload.language(), payload.detail());
             sender.getObject().send(payload.recipient(), email.subject(), email.html(), item.id().toString());
+            log.info("email sent id={} template={} attempts={}", item.id(), item.template(), item.attempts());
             finish(item, "SENT", EMPTY);
         } catch (Exception failure) {
+            log.warn("email delivery failed id={} template={} attempts={} error={}: {}",
+                    item.id(), item.template(), item.attempts(),
+                    failure.getClass().getSimpleName(), failure.getMessage());
             finish(item, item.attempts() >= 5 ? "FAILED" : "PENDING",
                     item.attempts() >= 5 ? EMPTY : item.encrypted());
+        }
         }
     }
 

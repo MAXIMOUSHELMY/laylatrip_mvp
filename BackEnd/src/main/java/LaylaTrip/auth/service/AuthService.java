@@ -28,6 +28,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AccountSessions accountSessions;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final LaylaTrip.account.OtpService otp;
     private final String dummyPasswordHash;
 
     public AuthService(
@@ -35,7 +36,7 @@ public class AuthService {
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService, AccountSessions accountSessions,
-            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+            org.springframework.jdbc.core.JdbcTemplate jdbc, LaylaTrip.account.OtpService otp) {
 
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -43,12 +44,13 @@ public class AuthService {
         this.jwtService = jwtService;
         this.accountSessions = accountSessions;
         this.jdbc = jdbc;
+        this.otp = otp;
         this.dummyPasswordHash =
                 passwordEncoder.encode("unused-login-placeholder");
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request, boolean legacyResponse) {
+    public AuthResponse register(RegisterRequest request, boolean legacyResponse, String ip) {
 
         String email = request.email()
                 .trim()
@@ -92,6 +94,9 @@ public class AuthService {
             throw ex;
         }
 
+        if (!legacyResponse) {
+            otp.issue(user.getId(), LaylaTrip.account.OtpService.Purpose.ACTIVATE, email, "en", ip);
+        }
         return legacyResponse ? buildResponse(user, accountSessions.open(user.getId())) : null;
     }
 

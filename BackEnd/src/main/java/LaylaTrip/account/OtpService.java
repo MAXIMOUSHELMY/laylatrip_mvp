@@ -16,8 +16,9 @@ import java.util.*;
 import static LaylaTrip.notification.EmailOutbox.timestamp;
 
 @Service
-class OtpService {
-    enum Purpose { ACTIVATE, RESET, EMAIL_CHANGE }
+public class OtpService {
+    public static final long EXPIRY_SECONDS = 600;
+    public enum Purpose { ACTIVATE, RESET, EMAIL_CHANGE }
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final SecretKeySpec key;
@@ -34,7 +35,7 @@ class OtpService {
         key = bytes.length == 0 ? null : new SecretKeySpec(bytes, "HmacSHA256");
     }
 
-    void issue(Long user, Purpose purpose, String recipient, String locale, String address) {
+    public void issue(Long user, Purpose purpose, String recipient, String locale, String address) {
         issue(user, purpose, recipient, locale, address, null);
     }
 
@@ -63,9 +64,9 @@ class OtpService {
                 INSERT INTO otp_challenges(id,user_id,purpose,recipient,digest,created_at,expires_at)
                 VALUES (?,?,?,?,?,?,?)
                 """, id, user, purpose.name(), recipient, digest(binding(id, user, purpose, recipient, code)),
-                timestamp(now), timestamp(now.plusSeconds(60)));
+                timestamp(now), timestamp(now.plusSeconds(EXPIRY_SECONDS)));
         String template = switch (purpose) { case ACTIVATE -> "VERIFY"; case RESET -> "RESET"; case EMAIL_CHANGE -> "OTP"; };
-        outbox.enqueue("otp:" + id, template, recipient, locale, code, now.plusSeconds(60), id);
+        outbox.enqueue("otp:" + id, template, recipient, locale, code, now.plusSeconds(EXPIRY_SECONDS), id);
     }
 
     private boolean allow(String dimension, long window, int limit) {

@@ -10,4 +10,7 @@ class OtpFormatTests {
         assertEquals("0123456", OtpService.formatCode(123456));
         assertEquals("9999999", OtpService.formatCode(9999999));
     }
+    @Test void otpLivesLongEnoughForEmailDelivery() {
+        org.junit.jupiter.api.Assertions.assertTrue(OtpService.EXPIRY_SECONDS >= 600);
+    }
 }

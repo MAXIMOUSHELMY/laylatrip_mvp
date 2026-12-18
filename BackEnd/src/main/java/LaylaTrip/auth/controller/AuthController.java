@@ -29,12 +29,12 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request, jakarta.servlet.http.HttpServletRequest http) {
         if (legacyRegistration) {
-            return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request, true));
+            return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request, true, http.getRemoteAddr()));
         }
         try {
-            authService.register(request, false);
+            authService.register(request, false, http.getRemoteAddr());
         } catch (LaylaTrip.exception.EmailAlreadyExistsException ignored) {
             // The public response is indistinguishable from a newly accepted request.
         }

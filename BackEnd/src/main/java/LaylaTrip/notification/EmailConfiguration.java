@@ -76,9 +76,9 @@ class EmailConfiguration {
                 .header("Content-Type", "application/json")
                 .header("Idempotency-Key", id.toString())
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-            var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("Resend delivery failed with status " + response.statusCode());
+                throw new IllegalStateException("Resend delivery failed with status " + response.statusCode() + ": " + response.body().substring(0, Math.min(300, response.body().length())));
             }
         };
     }
