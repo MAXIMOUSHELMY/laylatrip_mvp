@@ -51,7 +51,11 @@ export default function SignInPage() {
       }
       setSuccessToast(true);
       setTimeout(() => {
-        navigate('/');
+        if (res && res.emailVerified === false) {
+          navigate('/verify-otp', { state: { email: email.trim() } });
+        } else {
+          navigate('/');
+        }
       }, 900);
     } catch (err) {
       setErrors({ form: err?.message || t('validation.genericError') });

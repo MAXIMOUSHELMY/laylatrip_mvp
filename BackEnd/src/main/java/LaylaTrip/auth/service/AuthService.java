@@ -208,7 +208,10 @@ public class AuthService {
                 user.getEmail(),
                 roles,
                 jwtService.generateToken(user, session.id()),
-                session.refreshToken()
+                session.refreshToken(),
+                Boolean.TRUE.equals(jdbc.queryForObject(
+                        "SELECT email_verified_at IS NOT NULL FROM users WHERE id=?",
+                        Boolean.class, user.getId()))
         );
     }
 }

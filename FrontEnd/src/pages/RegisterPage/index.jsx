@@ -79,7 +79,13 @@ export default function RegisterPage() {
     };
 
     try {
-      const res = await authService.register(payload);
+      let res = await authService.register(payload);
+      if (!res?.token && !res?.accessToken) {
+        // Registration returns 202 without a session (enumeration-safe);
+        // sign in with the just-entered password to get the pending
+        // session the OTP verify/resend endpoints require.
+        res = await authService.signIn({ email: payload.email, password: payload.password });
+      }
       const token = res?.token || res?.accessToken;
       if (token) {
         authService.setToken(token, res?.refreshToken);
