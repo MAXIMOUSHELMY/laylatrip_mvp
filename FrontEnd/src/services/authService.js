@@ -31,7 +31,7 @@ export const authService = {
   },
 
   resendOTP() {
-    return apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST);
+    return apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST, {});
   },
 
   requestPasswordReset(email) { return apiClient.post(ENDPOINTS.AUTH.PASSWORD_RESET_REQUEST, { email }); },

@@ -6,7 +6,7 @@ import { maskEmail } from '../../utils/formatters';
 import { useCountdown } from '../../hooks/useCountdown';
 
 /**
- * VerifyOTPPage — 6-digit OTP verification with countdown timer.
+ * VerifyOTPPage — 7-digit OTP verification with countdown timer.
  * Receives email via router location state from SignIn or Register flows.
  */
 
@@ -90,7 +90,8 @@ export default function VerifyOTPPage() {
   const handleResend = async () => {
     if (countdownSeconds > 0) return;
     try {
-      await authService.resendOTP({ email, type: 'signin' });
+      setError('');
+      await authService.resendOTP();
       resetTimer(60);
       setOtp(Array(OTP_LENGTH).fill(''));
       inputRefs.current[0]?.focus();

@@ -93,7 +93,7 @@ apiClient.interceptors.response.use(
 export const signIn = (credentials) => apiClient.post(ENDPOINTS.AUTH.SIGNIN, credentials);
 export const register = (userData) => apiClient.post(ENDPOINTS.AUTH.REGISTER, userData);
 export const verifyOTP = (otpData) => apiClient.post(ENDPOINTS.AUTH.VERIFY_CONFIRM, { code: otpData.code });
-export const resendOTP = () => apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST);
+export const resendOTP = () => apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST, {});
 
 // ==================== FLIGHTS APIs ====================
 export const searchFlights = (payload) => apiClient.post(ENDPOINTS.FLIGHTS.SEARCH, payload);
