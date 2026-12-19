@@ -206,8 +206,8 @@
     "signIn": "Sign In",
     "complianceText": "256-bit SSL Banking-grade Encryption • GDPR & GCC Data Compliant",
     "signInTitle": "Sign In to LaylaTrip",
-    "signInSubtitle": "We'll send you a secure one-time passcode — no passwords needed.",
-    "signInToast": "Passkey dispatched! Check your inbox for your 6-digit access code.",
+    "signInSubtitle": "Sign in with your email and password, or continue with Google.",
+    "signInToast": "Welcome back to LaylaTrip.",
     "registerTitle": "Create your account",
     "registerSubtitle": "Join LaylaTrip for free and unlock member-exclusive travel perks, private fares, and priority boarding across the Gulf.",
     "registerToast": "Welcome aboard LaylaTrip! Your account has been prepared. Redirecting to verification…",
@@ -239,7 +239,7 @@
   "verify": {
     "shieldBadge": "LAYLATRIP ACCOUNT SECURITY • PASSWORDLESS 2FA",
     "title": "Verify Your Email",
-    "subtitle": "Enter the 6-digit verification code sent to your registered travel account to complete secure sign-in.",
+    "subtitle": "Enter the 7-digit verification code sent to your registered travel account to complete secure sign-in.",
     "edit": "Edit",
     "verifiedMobile": "Verified with registered mobile",
     "gccActive": "GCC Active",
@@ -275,7 +275,7 @@
     "confirmRequired": "Please confirm your password.",
     "passwordsMismatch": "Passwords do not match.",
     "termsRequired": "You must accept the Terms & Conditions.",
-    "enterCompleteOtp": "Please enter the complete 6-digit code.",
+    "enterCompleteOtp": "Please enter the complete 7-digit code.",
     "genericError": "Something went wrong. Please try again.",
     "invalidOtp": "Invalid code. Please try again.",
     "resendFailed": "Failed to resend. Please try again."

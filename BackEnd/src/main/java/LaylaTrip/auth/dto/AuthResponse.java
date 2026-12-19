@@ -9,7 +9,8 @@ public record AuthResponse(
         String email,
         Set<String> roles,
         String token,
-        String refreshToken
+        String refreshToken,
+        boolean emailVerified
 
 ) {
     @Override public String toString() { return "AuthResponse[redacted]"; }

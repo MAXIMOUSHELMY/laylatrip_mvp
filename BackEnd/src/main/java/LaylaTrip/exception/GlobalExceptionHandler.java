@@ -71,7 +71,13 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(DataAccessException.class)
-    public ResponseEntity<ErrorResponse> handleDatabaseError() {
+    public ResponseEntity<ErrorResponse> handleDatabaseError(DataAccessException ex) {
+        // Server-side only: exception type + root-cause message (constraint
+        // names etc.), never request data, codes or secrets.
+        Throwable root = ex;
+        while (root.getCause() != null) root = root.getCause();
+        log.error("Database error: {} root={}: {}", ex.getClass().getSimpleName(),
+                root.getClass().getSimpleName(), root.getMessage());
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Could not complete request");
     }
 

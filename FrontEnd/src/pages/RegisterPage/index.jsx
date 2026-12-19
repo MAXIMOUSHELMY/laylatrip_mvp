@@ -79,17 +79,23 @@ export default function RegisterPage() {
     };
 
     try {
-      const res = await authService.register(payload);
+      let res = await authService.register(payload);
+      if (!res?.token && !res?.accessToken) {
+        // Registration returns 202 without a session (enumeration-safe);
+        // sign in with the just-entered password to get the pending
+        // session the OTP verify/resend endpoints require.
+        res = await authService.signIn({ email: payload.email, password: payload.password });
+      }
       const token = res?.token || res?.accessToken;
       if (token) {
         authService.setToken(token, res?.refreshToken);
         localStorage.setItem('userEmail', res?.email || payload.email);
         if (res?.fullName) localStorage.setItem('userFullName', res.fullName);
         setSuccessAlert(true);
-        setTimeout(() => navigate('/'), 1000);
+        setTimeout(() => navigate('/verify-otp', { state: { email: payload.email } }), 800);
       } else {
         setSuccessAlert(true);
-        setTimeout(() => navigate('/signin'), 1200);
+        setTimeout(() => navigate('/verify-otp', { state: { email: payload.email } }), 800);
       }
     } catch (err) {
       setErrors({ form: err?.message || t('validation.genericError') });

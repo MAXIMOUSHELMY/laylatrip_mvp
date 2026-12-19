@@ -35,6 +35,9 @@ class TravelTools {
     record Comparison(Package bestValue,Package comfort,int comparablePackages,
                       String scope) {}
     static class Evidence {
+        final SearchLimits limits=new SearchLimits();
+        final Set<String> hotelsSeen=new HashSet<>();
+        boolean searched;
         final List<Offer> offers=new ArrayList<>();
         final List<Comparison> comparisons=new ArrayList<>();
         final List<Map<String,Object>> verifications=new ArrayList<>();
@@ -75,17 +78,30 @@ class TravelTools {
         if (!args.isObject()) throw new IllegalArgumentException();
         var schema=definitions().stream().filter(d->name.equals(d.get("name"))).findFirst().orElseThrow();
         validateShape(args,json.valueToTree(schema.get("parameters")));
+        var limits=evidence.limits;
+        if (name.equals("search_flights") && limits.direct)
+            ((tools.jackson.databind.node.ObjectNode)args).put("maxConnections",0);
         int start=evidence.offers.size();
         switch(name) {
-            case "search_flights" -> flights.search(validated(args,FlightSearchRequest.class),user).stream().limit(8).forEach(f ->
+            case "search_flights" -> flights.search(validated(args,FlightSearchRequest.class),user).stream()
+                    .filter(f -> limits.fits(f.totalPrice(),f.currency()))
+                    .filter(f -> args.path("maxConnections").asInt(-1)!=0 || SearchLimits.nonstop(f.stops(),
+                            f.segments().stream().map(segment -> segment.sliceOrder()).toList()))
+                    .sorted(Comparator.comparing(f -> f.totalPrice())).limit(8).forEach(f ->
                     evidence.offers.add(new Offer(alias(evidence),"FLIGHT",f.providerOfferReference(),f.totalPrice(),f.currency(),
                             f.stops(),null,f.segments(),List.of(),area(f.destination()),f.arrivalAt().toLocalDate(),f.returnDate())));
-            case "search_hotels" -> hotels.search(validated(args,HotelSearchRequest.class),user).stream().limit(8).forEach(h ->
+            case "search_hotels" -> hotels.search(validated(args,HotelSearchRequest.class),user).stream()
+                    .filter(h -> limits.fits(h.totalPrice(),h.currency()))
+                    .sorted(Comparator.comparing(h -> h.totalPrice()))
+                    .filter(h -> evidence.hotelsSeen.add(SearchLimits.hotelKey(h.hotelName(),h.address(),
+                            area(h.city(),h.countryCode()),h.checkIn(),h.checkOut(),h.roomsCount(),h.currency())))
+                    .limit(8).forEach(h ->
                     evidence.offers.add(new Offer(alias(evidence),"HOTEL",h.providerOfferReference(),h.totalPrice(),h.currency(),
                             0,h.starRating(),Map.of("name",h.hotelName(),"checkIn",h.checkIn(),"checkOut",h.checkOut(),
                             "rooms",h.roomsCount()),h.rooms(),area(h.city(),h.countryCode()),h.checkIn(),h.checkOut())));
             case "compare_packages" -> {
-                var comparison=compare(evidence.offers,args.path("budget").decimalValue(),args.path("currency").asText());
+                var comparison=compare(evidence.offers,limits.maximum==null ? args.path("budget").decimalValue() : limits.maximum,
+                        limits.maximum==null ? args.path("currency").asText() : limits.currency);
                 evidence.comparisons.add(comparison);
                 return comparison;
             }
@@ -100,6 +116,7 @@ class TravelTools {
             }
             default -> throw new IllegalArgumentException();
         }
+        evidence.searched=true;
         // Supplier free text and provider references stay out of model input.
         return evidence.offers.subList(start,evidence.offers.size()).stream()
                 .map(o->Map.of("id",o.id,"type",o.type,"amount",o.amount,"currency",o.currency,"stops",o.stops))
@@ -155,7 +172,8 @@ class TravelTools {
                         || !flight.area.equals(hotel.area) || !Objects.equals(flight.start,hotel.start)
                         || (flight.end!=null&&!flight.end.equals(hotel.end))) continue;
                 BigDecimal total=flight.amount.add(hotel.amount);
-                packages.add(new Package(flight.id,hotel.id,total,currency,total.compareTo(budget)>0,
+                if (total.compareTo(budget)>0) continue;
+                packages.add(new Package(flight.id,hotel.id,total,currency,false,
                         flight.stops,hotel.stars));
             }
         }

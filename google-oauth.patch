@@ -1,0 +1,507 @@
+diff --git a/BackEnd/src/main/java/LaylaTrip/auth/controller/AuthController.java b/BackEnd/src/main/java/LaylaTrip/auth/controller/AuthController.java
+index 816c38f..ef1f3ca 100644
+--- a/BackEnd/src/main/java/LaylaTrip/auth/controller/AuthController.java
++++ b/BackEnd/src/main/java/LaylaTrip/auth/controller/AuthController.java
+@@ -2,6 +2,7 @@ package LaylaTrip.auth.controller;
+ 
+ import LaylaTrip.auth.dto.*;
+ import LaylaTrip.auth.service.AuthService;
++import LaylaTrip.auth.oauth.GoogleOAuthService;
+ import jakarta.validation.Valid;
+ 
+ import org.springframework.http.HttpStatus;
+@@ -17,11 +18,13 @@ import java.util.Map;
+ public class AuthController {
+ 
+     private final AuthService authService;
++    private final GoogleOAuthService googleOAuth;
+     private final boolean legacyRegistration;
+ 
+-    public AuthController(AuthService authService,
++    public AuthController(AuthService authService, GoogleOAuthService googleOAuth,
+             @org.springframework.beans.factory.annotation.Value("${app.auth.legacy-registration:false}") boolean legacyRegistration) {
+         this.authService = authService;
++        this.googleOAuth = googleOAuth;
+         this.legacyRegistration = legacyRegistration;
+     }
+ 
+@@ -38,6 +41,20 @@ public class AuthController {
+         return ResponseEntity.accepted().build();
+     }
+ 
++    public record GoogleCallback(
++            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=2048) String code,
++            @jakarta.validation.constraints.Size(max=512) String redirectUri,
++            @jakarta.validation.constraints.Size(max=256) String codeVerifier,
++            @jakarta.validation.constraints.Size(max=256) String nonce) {
++        @Override public String toString() { return "GoogleCallback[redacted]"; }
++    }
++
++    @PostMapping("/oauth/google/callback")
++    public ResponseEntity<AuthResponse> googleCallback(@Valid @RequestBody GoogleCallback body) {
++        return ResponseEntity.ok(googleOAuth.callback(new GoogleOAuthService.Callback(
++                body.code(), body.redirectUri(), body.codeVerifier(), body.nonce())));
++    }
++
+     @PostMapping("/login")
+     public ResponseEntity<AuthResponse> login(
+             @Valid @RequestBody LoginRequest request) {
+diff --git a/BackEnd/src/main/java/LaylaTrip/auth/oauth/GoogleOAuthService.java b/BackEnd/src/main/java/LaylaTrip/auth/oauth/GoogleOAuthService.java
+new file mode 100644
+index 0000000..2043c67
+--- /dev/null
++++ b/BackEnd/src/main/java/LaylaTrip/auth/oauth/GoogleOAuthService.java
+@@ -0,0 +1,130 @@
++package LaylaTrip.auth.oauth;
++
++import LaylaTrip.auth.dto.AuthResponse;
++import LaylaTrip.auth.service.AuthService;
++import LaylaTrip.exception.InvalidCredentialsException;
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
++import org.springframework.security.oauth2.core.OAuth2TokenValidator;
++import org.springframework.security.oauth2.jwt.*;
++import org.springframework.stereotype.Service;
++
++import java.net.URI;
++import java.net.URLEncoder;
++import java.net.http.HttpClient;
++import java.net.http.HttpRequest;
++import java.net.http.HttpResponse;
++import java.nio.charset.StandardCharsets;
++import java.time.Duration;
++import java.util.List;
++
++/** Real Google Authorization Code (+PKCE) exchange and ID-token validation. */
++@Service
++public class GoogleOAuthService {
++    private final AuthService authService;
++    private final String clientId, clientSecret, configuredRedirect;
++    private final ObjectMapper mapper = new ObjectMapper();
++    private volatile JwtDecoder decoder;
++
++    public GoogleOAuthService(AuthService authService,
++            @Value("${app.oauth.google.client-id:}") String clientId,
++            @Value("${app.oauth.google.client-secret:}") String clientSecret,
++            @Value("${app.oauth.google.redirect-uri:}") String configuredRedirect) {
++        this.authService = authService;
++        this.clientId = clientId; this.clientSecret = clientSecret;
++        this.configuredRedirect = configuredRedirect;
++    }
++
++    public record Callback(String code, String redirectUri, String codeVerifier, String nonce) {
++        @Override public String toString() { return "Callback[redacted]"; }
++    }
++
++    public AuthResponse callback(Callback cb) {
++        if (clientId.isBlank() || clientSecret.isBlank() || cb.code() == null || cb.code().isBlank())
++            throw new InvalidCredentialsException();
++        String redirect = resolveRedirect(cb.redirectUri());
++        String idToken = exchange(cb, redirect);
++        Jwt jwt = decoder().decode(idToken); // signature (Google JWKS), iss, aud, exp/nbf
++        Boolean verified = jwt.getClaim("email_verified");
++        String email = jwt.getClaimAsString("email");
++        if (!Boolean.TRUE.equals(verified) || email == null || jwt.getSubject() == null)
++            throw new InvalidCredentialsException();
++        if (cb.nonce() != null && !cb.nonce().isBlank()
++                && !cb.nonce().equals(jwt.getClaimAsString("nonce")))
++            throw new InvalidCredentialsException();
++        return authService.googleLogin(jwt.getSubject(), email,
++                jwt.getClaimAsString("name"));
++    }
++
++    private String resolveRedirect(String requested) {
++        if (!configuredRedirect.isBlank()) {
++            if (requested != null && !requested.isBlank() && !configuredRedirect.equals(requested)
++                    && !sameCallbackPath(requested))
++                throw new InvalidCredentialsException();
++            // Preview/production/local each set their own GOOGLE_REDIRECT_URI;
++            // a requested URI on the fixed callback path is used as-is so one
++            // backend can serve its configured origin exactly as registered.
++            return (requested == null || requested.isBlank()) ? configuredRedirect : requested;
++        }
++        if (requested == null || !sameCallbackPath(requested))
++            throw new InvalidCredentialsException();
++        return requested;
++    }
++
++    private boolean sameCallbackPath(String uri) {
++        try {
++            URI u = URI.create(uri);
++            boolean local = "localhost".equals(u.getHost()) || "127.0.0.1".equals(u.getHost());
++            return (local || "https".equals(u.getScheme()))
++                    && "/oauth/callback".equals(u.getPath());
++        } catch (Exception e) { return false; }
++    }
++
++    private String exchange(Callback cb, String redirect) {
++        StringBuilder form = new StringBuilder()
++            .append("code=").append(enc(cb.code()))
++            .append("&client_id=").append(enc(clientId))
++            .append("&client_secret=").append(enc(clientSecret))
++            .append("&redirect_uri=").append(enc(redirect))
++            .append("&grant_type=authorization_code");
++        if (cb.codeVerifier() != null && !cb.codeVerifier().isBlank())
++            form.append("&code_verifier=").append(enc(cb.codeVerifier()));
++        try {
++            HttpResponse<String> res = HttpClient.newBuilder()
++                    .connectTimeout(Duration.ofSeconds(10)).build()
++                .send(HttpRequest.newBuilder(URI.create("https://oauth2.googleapis.com/token"))
++                    .timeout(Duration.ofSeconds(15))
++                    .header("Content-Type", "application/x-www-form-urlencoded")
++                    .POST(HttpRequest.BodyPublishers.ofString(form.toString())).build(),
++                    HttpResponse.BodyHandlers.ofString());
++            if (res.statusCode() != 200) throw new InvalidCredentialsException();
++            JsonNode id = mapper.readTree(res.body()).get("id_token");
++            if (id == null || id.asText().isBlank()) throw new InvalidCredentialsException();
++            return id.asText();
++        } catch (InvalidCredentialsException e) { throw e; }
++          catch (Exception e) { throw new InvalidCredentialsException(); }
++    }
++
++    private JwtDecoder decoder() {
++        if (decoder == null) {
++            NimbusJwtDecoder d = NimbusJwtDecoder
++                .withJwkSetUri("https://www.googleapis.com/oauth2/v3/certs").build();
++            OAuth2TokenValidator<Jwt> v = new DelegatingOAuth2TokenValidator<>(List.of(
++                new JwtTimestampValidator(),
++                new JwtIssuerValidator("https://accounts.google.com"),
++                jwt -> jwt.getAudience().contains(clientId)
++                    ? org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.success()
++                    : org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.failure(
++                        new org.springframework.security.oauth2.core.OAuth2Error("invalid_audience"))));
++            d.setJwtValidator(v);
++            decoder = d;
++        }
++        return decoder;
++    }
++
++    private static String enc(String s) {
++        return URLEncoder.encode(s, StandardCharsets.UTF_8);
++    }
++}
+diff --git a/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java b/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
+index 873fe54..875eba2 100644
+--- a/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
++++ b/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
+@@ -27,19 +27,22 @@ public class AuthService {
+     private final PasswordEncoder passwordEncoder;
+     private final JwtService jwtService;
+     private final AccountSessions accountSessions;
++    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+     private final String dummyPasswordHash;
+ 
+     public AuthService(
+             UserRepository userRepository,
+             RoleRepository roleRepository,
+             PasswordEncoder passwordEncoder,
+-            JwtService jwtService, AccountSessions accountSessions) {
++            JwtService jwtService, AccountSessions accountSessions,
++            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+ 
+         this.userRepository = userRepository;
+         this.roleRepository = roleRepository;
+         this.passwordEncoder = passwordEncoder;
+         this.jwtService = jwtService;
+         this.accountSessions = accountSessions;
++        this.jdbc = jdbc;
+         this.dummyPasswordHash =
+                 passwordEncoder.encode("unused-login-placeholder");
+     }
+@@ -129,6 +132,48 @@ public class AuthService {
+         return userRepository.findById(session.user()).map(user -> buildResponse(user, session)).orElse(null);
+     }
+ 
++    /**
++     * Google sign-in after ID-token validation. Existing linked identity logs
++     * in; a brand-new email creates a verified ACTIVE account; an existing
++     * password account with the same email is NEVER auto-linked (409) — the
++     * owner must sign in with their password first (linking is a separate,
++     * authenticated step).
++     */
++    @Transactional
++    public AuthResponse googleLogin(String subject, String rawEmail, String name) {
++        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
++        var linked = jdbc.query(
++            "SELECT user_id FROM oauth_identities WHERE provider='google' AND subject=?",
++            (rs, i) -> rs.getLong(1), subject);
++        User user;
++        if (!linked.isEmpty()) {
++            user = userRepository.findById(linked.getFirst())
++                    .orElseThrow(InvalidCredentialsException::new);
++        } else {
++            if (userRepository.existsByEmail(email)) {
++                throw new EmailAlreadyExistsException();
++            }
++            Role role = roleRepository.findByName("USER")
++                    .orElseThrow(() -> new IllegalStateException("Default role not found"));
++            user = new User();
++            user.setFullName(name == null || name.isBlank() ? email : name.trim());
++            user.setEmail(email);
++            // Unusable random password: Google-only account, no password login.
++            user.setPasswordHash(passwordEncoder.encode(
++                    java.util.UUID.randomUUID() + java.util.UUID.randomUUID().toString()));
++            user.setRoles(new HashSet<>(Set.of(role)));
++            user = userRepository.saveAndFlush(user);
++            jdbc.update("UPDATE users SET email_verified_at=now(), account_state='ACTIVE' WHERE id=?",
++                    user.getId());
++            jdbc.update("INSERT INTO oauth_identities(provider,subject,user_id) VALUES ('google',?,?)",
++                    subject, user.getId());
++        }
++        if (Set.of("DEACTIVATED", "SUSPENDED").contains(accountSessions.state(user.getId()))) {
++            throw new InvalidCredentialsException();
++        }
++        return buildResponse(user, accountSessions.open(user.getId()));
++    }
++
+     private AuthResponse buildResponse(User user, AccountSessions.Session session) {
+ 
+         Set<String> roles = user.getRoles()
+diff --git a/BackEnd/src/main/java/LaylaTrip/config/SecurityConfig.java b/BackEnd/src/main/java/LaylaTrip/config/SecurityConfig.java
+index 8ba348d..a12be9a 100644
+--- a/BackEnd/src/main/java/LaylaTrip/config/SecurityConfig.java
++++ b/BackEnd/src/main/java/LaylaTrip/config/SecurityConfig.java
+@@ -129,7 +129,7 @@ public class SecurityConfig {
+ 
+                 .requestMatchers(HttpMethod.POST,
+                     "/api/auth/register",
+-                    "/api/auth/login", "/api/auth/refresh", "/api/auth/password-reset/request",
++                    "/api/auth/login", "/api/auth/refresh", "/api/auth/oauth/google/callback", "/api/auth/password-reset/request",
+                     "/api/auth/password-reset/confirm").permitAll()
+ 
+                 .requestMatchers(
+diff --git a/BackEnd/src/main/resources/application.properties b/BackEnd/src/main/resources/application.properties
+index 0c98af7..471113b 100644
+--- a/BackEnd/src/main/resources/application.properties
++++ b/BackEnd/src/main/resources/application.properties
+@@ -77,4 +77,7 @@ app.passport.keyring=${PASSPORT_KEYRING:}
+ # LiteAPI Hotel Provider
+ app.liteapi.base-url=https://api.liteapi.travel
+ app.liteapi.booking-base-url=https://book.liteapi.travel
+-app.liteapi.api-key=${LITEAPI_API_KEY:}
+\ No newline at end of file
++app.liteapi.api-key=${LITEAPI_API_KEY:}
++app.oauth.google.client-id=${GOOGLE_CLIENT_ID:}
++app.oauth.google.client-secret=${GOOGLE_CLIENT_SECRET:}
++app.oauth.google.redirect-uri=${GOOGLE_REDIRECT_URI:}
+diff --git a/BackEnd/src/main/resources/db/migration/V28__oauth_identities.sql b/BackEnd/src/main/resources/db/migration/V28__oauth_identities.sql
+new file mode 100644
+index 0000000..e71c9be
+--- /dev/null
++++ b/BackEnd/src/main/resources/db/migration/V28__oauth_identities.sql
+@@ -0,0 +1,10 @@
++CREATE TABLE oauth_identities (
++    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
++    provider VARCHAR(32) NOT NULL,
++    subject VARCHAR(255) NOT NULL,
++    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
++    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
++    CONSTRAINT uq_oauth_provider_subject UNIQUE (provider, subject),
++    CONSTRAINT uq_oauth_provider_user UNIQUE (provider, user_id)
++);
++CREATE INDEX idx_oauth_identities_user ON oauth_identities(user_id);
+diff --git a/BackEnd/src/test/java/LaylaTrip/auth/GoogleLoginTests.java b/BackEnd/src/test/java/LaylaTrip/auth/GoogleLoginTests.java
+new file mode 100644
+index 0000000..7957b3b
+--- /dev/null
++++ b/BackEnd/src/test/java/LaylaTrip/auth/GoogleLoginTests.java
+@@ -0,0 +1,80 @@
++package LaylaTrip.auth;
++
++import LaylaTrip.account.AccountSessions;
++import LaylaTrip.auth.service.AuthService;
++import LaylaTrip.auth.service.JwtService;
++import LaylaTrip.exception.EmailAlreadyExistsException;
++import LaylaTrip.user.entity.Role;
++import LaylaTrip.user.entity.User;
++import LaylaTrip.user.repository.RoleRepository;
++import LaylaTrip.user.repository.UserRepository;
++import org.junit.jupiter.api.Test;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.jdbc.core.RowMapper;
++import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
++
++import java.util.List;
++import java.util.Optional;
++import java.util.UUID;
++
++import static org.junit.jupiter.api.Assertions.*;
++import static org.mockito.ArgumentMatchers.*;
++import static org.mockito.Mockito.*;
++
++class GoogleLoginTests {
++    private final UserRepository users = mock(UserRepository.class);
++    private final RoleRepository roles = mock(RoleRepository.class);
++    private final JwtService jwt = mock(JwtService.class);
++    private final AccountSessions sessions = mock(AccountSessions.class);
++    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
++    private final AuthService auth = new AuthService(users, roles,
++            new BCryptPasswordEncoder(4), jwt, sessions, jdbc);
++
++    private User user(long id, String email) {
++        User u = new User(); u.setEmail(email); u.setFullName("Test");
++        try { var f = User.class.getDeclaredField("id"); f.setAccessible(true); f.set(u, id); }
++        catch (Exception e) { throw new RuntimeException(e); }
++        Role r = new Role(); r.setName("USER"); u.setRoles(java.util.Set.of(r));
++        return u;
++    }
++
++    @Test void existingPasswordAccountIsNeverAutoLinked() {
++        when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-1"))).thenReturn(List.of());
++        when(users.existsByEmail("a@example.com")).thenReturn(true);
++        assertThrows(EmailAlreadyExistsException.class,
++                () -> auth.googleLogin("sub-1", "A@Example.com", "A"));
++        verify(sessions, never()).open(anyLong());
++    }
++
++    @Test void linkedIdentityLogsInWithNormalSession() {
++        User u = user(7, "a@example.com");
++        when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-1"))).thenReturn(List.of(7L));
++        when(users.findById(7L)).thenReturn(Optional.of(u));
++        when(sessions.state(7L)).thenReturn("ACTIVE");
++        when(sessions.open(7L)).thenReturn(new AccountSessions.Session(UUID.randomUUID(), 7, "refresh"));
++        when(jwt.generateToken(eq(u), any())).thenReturn("jwt");
++        var res = auth.googleLogin("sub-1", "a@example.com", "A");
++        assertEquals("jwt", res.token());
++        assertEquals("refresh", res.refreshToken());
++    }
++
++    @Test void newGoogleUserCreatedVerifiedAndLinked() {
++        when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-2"))).thenReturn(List.of());
++        when(users.existsByEmail("b@example.com")).thenReturn(false);
++        Role r = new Role(); r.setName("USER");
++        when(roles.findByName("USER")).thenReturn(Optional.of(r));
++        when(users.saveAndFlush(any())).thenAnswer(i -> {
++            User u = i.getArgument(0);
++            try { var f = User.class.getDeclaredField("id"); f.setAccessible(true); f.set(u, 9L); }
++            catch (Exception e) { throw new RuntimeException(e); }
++            return u;
++        });
++        when(sessions.state(9L)).thenReturn("ACTIVE");
++        when(sessions.open(9L)).thenReturn(new AccountSessions.Session(UUID.randomUUID(), 9, "refresh"));
++        when(jwt.generateToken(any(), any())).thenReturn("jwt");
++        var res = auth.googleLogin("sub-2", "b@example.com", "B");
++        assertEquals(9L, res.id());
++        verify(jdbc).update(contains("email_verified_at"), eq(9L));
++        verify(jdbc).update(contains("INSERT INTO oauth_identities"), eq("sub-2"), eq(9L));
++    }
++}
+diff --git a/FrontEnd/src/components/common/SocialAuthButtons.jsx b/FrontEnd/src/components/common/SocialAuthButtons.jsx
+index ec63b83..03c905f 100644
+--- a/FrontEnd/src/components/common/SocialAuthButtons.jsx
++++ b/FrontEnd/src/components/common/SocialAuthButtons.jsx
+@@ -28,7 +28,9 @@ export const SocialAuthButtons = ({ onGoogleClick, onAppleClick }) => {
+ 
+     setBusyProvider(provider);
+     try {
+-      const url = authService.getOAuthRedirectUrl(provider);
++      const url = provider === 'google' && googleConfigured
++        ? await authService.getGoogleOAuthUrl()
++        : authService.getOAuthRedirectUrl(provider);
+       if (provider === 'google' && url.startsWith('https://accounts.google.com')) {
+         window.location.href = url;
+         return;
+diff --git a/FrontEnd/src/pages/OAuthCallbackPage/index.jsx b/FrontEnd/src/pages/OAuthCallbackPage/index.jsx
+index d34a300..b11eccd 100644
+--- a/FrontEnd/src/pages/OAuthCallbackPage/index.jsx
++++ b/FrontEnd/src/pages/OAuthCallbackPage/index.jsx
+@@ -31,22 +31,20 @@ export default function OAuthCallbackPage() {
+       }
+ 
+       const provider = searchParams.get('provider') || 'google';
+-      const directToken = searchParams.get('token') || searchParams.get('accessToken');
+-      const refreshToken = searchParams.get('refreshToken');
+-      const emailParam = searchParams.get('email');
+-      const fullNameParam = searchParams.get('fullName');
+-      const requiresOtp = searchParams.get('requiresOtp') === 'true';
+       const code = searchParams.get('code');
++      const saved = JSON.parse(sessionStorage.getItem('googleOAuth') || '{}');
++      sessionStorage.removeItem('googleOAuth');
++      if (provider === 'google' && (!saved.state || searchParams.get('state') !== saved.state)) {
++        if (!cancelled) setError(isAr ? 'انتهت جلسة تسجيل الدخول، حاول تاني' : 'Sign-in session expired, please try again');
++        return;
++      }
+ 
+       try {
+-        let token = directToken;
+-        let refresh = refreshToken;
+-        let email = emailParam;
+-        let fullName = fullNameParam;
+-        let otpRequired = requiresOtp;
+-
+-        if (!token && code) {
+-          const res = await authService.exchangeOAuthCode(provider, code);
++        let token; let refresh; let email; let fullName; let otpRequired = false;
++        if (code) {
++          const res = await authService.exchangeOAuthCode(provider, code, {
++            codeVerifier: saved.verifier, nonce: saved.nonce,
++          });
+           token = res?.token || res?.accessToken;
+           refresh = res?.refreshToken;
+           email = res?.email || email;
+diff --git a/FrontEnd/src/services/authService.js b/FrontEnd/src/services/authService.js
+index 4db29e6..2497f65 100644
+--- a/FrontEnd/src/services/authService.js
++++ b/FrontEnd/src/services/authService.js
+@@ -38,19 +38,33 @@ export const authService = {
+     return apiClient.get(ENDPOINTS.USER.PROFILE);
+   },
+ 
++  async getGoogleOAuthUrl() {
++    const redirectUri = `${window.location.origin}/oauth/callback?provider=google`;
++    const rand = () => {
++      const b = new Uint8Array(32);
++      window.crypto.getRandomValues(b);
++      return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
++    };
++    const verifier = rand(); const state = rand(); const nonce = rand();
++    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
++    const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
++      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
++    sessionStorage.setItem('googleOAuth', JSON.stringify({ verifier, state, nonce }));
++    const params = new URLSearchParams({
++      client_id: process.env.REACT_APP_GOOGLE_CLIENT_ID,
++      redirect_uri: redirectUri,
++      response_type: 'code',
++      scope: 'openid email profile',
++      prompt: 'select_account',
++      state, nonce,
++      code_challenge: challenge,
++      code_challenge_method: 'S256',
++    });
++    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
++  },
++
+   getOAuthRedirectUrl(provider = 'google') {
+     const redirectUri = `${window.location.origin}/oauth/callback?provider=${encodeURIComponent(provider)}`;
+-    if (provider === 'google' && process.env.REACT_APP_GOOGLE_CLIENT_ID) {
+-      const params = new URLSearchParams({
+-        client_id: process.env.REACT_APP_GOOGLE_CLIENT_ID,
+-        redirect_uri: redirectUri,
+-        response_type: 'code',
+-        scope: 'openid email profile',
+-        access_type: 'offline',
+-        prompt: 'select_account',
+-      });
+-      return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+-    }
+     const path = provider === 'apple' ? ENDPOINTS.AUTH.APPLE_OAUTH : ENDPOINTS.AUTH.GOOGLE_OAUTH;
+     return `${API_BASE}${path}?redirect_uri=${encodeURIComponent(redirectUri)}`;
+   },
+@@ -68,12 +82,13 @@ export const authService = {
+     }
+   },
+ 
+-  exchangeOAuthCode(provider, code) {
++  exchangeOAuthCode(provider, code, extra = {}) {
+     const path =
+       provider === 'apple' ? ENDPOINTS.AUTH.APPLE_CALLBACK : ENDPOINTS.AUTH.GOOGLE_CALLBACK;
+     return apiClient.post(path, {
+       code,
+       redirectUri: `${window.location.origin}/oauth/callback?provider=${encodeURIComponent(provider)}`,
++      ...extra,
+     });
+   },
+ 

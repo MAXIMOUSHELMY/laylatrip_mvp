@@ -1,0 +1,105 @@
+diff --git a/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java b/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
+--- a/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
++++ b/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
+@@ -138,11 +138,13 @@
+     }
+ 
+     /**
+-     * Google sign-in after ID-token validation. Existing linked identity logs
+-     * in; a brand-new email creates a verified ACTIVE account; an existing
+-     * password account with the same email is NEVER auto-linked (409) — the
+-     * owner must sign in with their password first (linking is a separate,
+-     * authenticated step).
++     * Google sign-in after ID-token validation (email_verified=true enforced
++     * by GoogleOAuthService). Linked identity logs in; a verified Google
++     * email matching an existing account links to it (activating a
++     * pending/unverified account, since Google proved mailbox ownership);
++     * a brand-new email creates a verified ACTIVE account. Only a
++     * conflicting different Google subject already linked to that account
++     * is rejected.
+      */
+     @Transactional
+     public AuthResponse googleLogin(String subject, String rawEmail, String name) {
+@@ -154,10 +156,24 @@
+         if (!linked.isEmpty()) {
+             user = userRepository.findById(linked.getFirst())
+                     .orElseThrow(InvalidCredentialsException::new);
+-        } else {
+-            if (userRepository.existsByEmail(email)) {
++        } else if (userRepository.findByEmail(email).isPresent()) {
++            user = userRepository.findByEmail(email).get();
++            var existingSubjects = jdbc.query(
++                "SELECT subject FROM oauth_identities WHERE provider='google' AND user_id=?",
++                (rs, i) -> rs.getString(1), user.getId());
++            if (!existingSubjects.isEmpty() && !existingSubjects.contains(subject)) {
+                 throw new EmailAlreadyExistsException();
+             }
++            // Google verified the mailbox: activate pending/unverified,
++            // never resurrect SUSPENDED/DEACTIVATED (checked below).
++            jdbc.update("UPDATE users SET email_verified_at=COALESCE(email_verified_at, now()), "
++                    + "account_state=CASE WHEN account_state IN ('PENDING','LEGACY') "
++                    + "THEN 'ACTIVE' ELSE account_state END WHERE id=?", user.getId());
++            if (existingSubjects.isEmpty()) {
++                jdbc.update("INSERT INTO oauth_identities(provider,subject,user_id) VALUES ('google',?,?)",
++                        subject, user.getId());
++            }
++        } else {
+             Role role = roleRepository.findByName("USER")
+                     .orElseThrow(() -> new IllegalStateException("Default role not found"));
+             user = new User();
+diff --git a/BackEnd/src/test/java/LaylaTrip/auth/GoogleLoginTests.java b/BackEnd/src/test/java/LaylaTrip/auth/GoogleLoginTests.java
+--- a/BackEnd/src/test/java/LaylaTrip/auth/GoogleLoginTests.java
++++ b/BackEnd/src/test/java/LaylaTrip/auth/GoogleLoginTests.java
+@@ -38,11 +38,40 @@
+         return u;
+     }
+ 
+-    @Test void existingPasswordAccountIsNeverAutoLinked() {
++    @Test void existingVerifiedAccountLinksAndLogsIn() {
++        User u = user(7, "a@example.com");
+         when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-1"))).thenReturn(List.of());
+-        when(users.existsByEmail("a@example.com")).thenReturn(true);
++        when(users.findByEmail("a@example.com")).thenReturn(Optional.of(u));
++        when(jdbc.query(anyString(), any(RowMapper.class), eq(7L))).thenReturn(List.of());
++        when(sessions.state(7L)).thenReturn("ACTIVE");
++        when(sessions.open(7L)).thenReturn(new AccountSessions.Session(UUID.randomUUID(), 7, "refresh"));
++        when(jwt.generateToken(eq(u), any())).thenReturn("jwt");
++        var res = auth.googleLogin("sub-1", "A@Example.com", "A");
++        assertEquals("jwt", res.token());
++        verify(jdbc).update(contains("INSERT INTO oauth_identities"), eq("sub-1"), eq(7L));
++    }
++
++    @Test void existingPendingAccountActivatesAndLinks() {
++        User u = user(8, "p@example.com");
++        when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-3"))).thenReturn(List.of());
++        when(users.findByEmail("p@example.com")).thenReturn(Optional.of(u));
++        when(jdbc.query(anyString(), any(RowMapper.class), eq(8L))).thenReturn(List.of());
++        when(sessions.state(8L)).thenReturn("ACTIVE");
++        when(sessions.open(8L)).thenReturn(new AccountSessions.Session(UUID.randomUUID(), 8, "refresh"));
++        when(jwt.generateToken(eq(u), any())).thenReturn("jwt");
++        var res = auth.googleLogin("sub-3", "p@example.com", "P");
++        assertEquals(8L, res.id());
++        verify(jdbc).update(contains("PENDING"), eq(8L));
++        verify(jdbc).update(contains("INSERT INTO oauth_identities"), eq("sub-3"), eq(8L));
++    }
++
++    @Test void conflictingGoogleSubjectIsRejected() {
++        User u = user(7, "a@example.com");
++        when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-other"))).thenReturn(List.of());
++        when(users.findByEmail("a@example.com")).thenReturn(Optional.of(u));
++        when(jdbc.query(anyString(), any(RowMapper.class), eq(7L))).thenReturn(List.of("sub-1"));
+         assertThrows(EmailAlreadyExistsException.class,
+-                () -> auth.googleLogin("sub-1", "A@Example.com", "A"));
++                () -> auth.googleLogin("sub-other", "a@example.com", "A"));
+         verify(sessions, never()).open(anyLong());
+     }
+ 
+@@ -60,7 +89,7 @@
+ 
+     @Test void newGoogleUserCreatedVerifiedAndLinked() {
+         when(jdbc.query(anyString(), any(RowMapper.class), eq("sub-2"))).thenReturn(List.of());
+-        when(users.existsByEmail("b@example.com")).thenReturn(false);
++        when(users.findByEmail("b@example.com")).thenReturn(Optional.empty());
+         Role r = new Role(); r.setName("USER");
+         when(roles.findByName("USER")).thenReturn(Optional.of(r));
+         when(users.saveAndFlush(any())).thenAnswer(i -> {

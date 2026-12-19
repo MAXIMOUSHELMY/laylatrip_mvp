@@ -35,7 +35,7 @@ final class EmailTemplates {
                     : "Price and availability will be checked again.") + "</p>" : "");
         } else if (selected == Template.VERIFY || selected == Template.OTP || selected == Template.RESET) {
             body = "<p dir=\"ltr\">" + HtmlUtils.htmlEscape(detail) + "</p><p>"
-                    + (arabic ? "الرمز صالح لمدة ٦٠ ثانية." : "This code expires after 60 seconds.") + "</p>";
+                    + (arabic ? "الرمز صالح لمدة ١٠ دقائق." : "This code expires after 10 minutes.") + "</p>";
         } else {
             String label = switch (selected) {
                 case FLIGHT_CONFIRMED, HOTEL_CONFIRMED, PAYMENT_CONFIRMED, CANCELED, REFUND, TRIP_REMINDER ->

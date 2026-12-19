@@ -51,7 +51,11 @@ export default function SignInPage() {
       }
       setSuccessToast(true);
       setTimeout(() => {
-        navigate('/');
+        if (res && res.emailVerified === false) {
+          navigate('/verify-otp', { state: { email: email.trim() } });
+        } else {
+          navigate('/');
+        }
       }, 900);
     } catch (err) {
       setErrors({ form: err?.message || t('validation.genericError') });
@@ -192,6 +196,7 @@ export default function SignInPage() {
                     </span>
                   </button>
                 </div>
+                <div className="text-end mt-1"><a href="/forgot-password" className="text-xs text-[#005ab6] font-semibold hover:underline">{t('auth.forgotPassword', isAr ? 'نسيت كلمة المرور؟' : 'Forgot password?')}</a></div>
                 {errors.password && (
                   <p className="text-xs text-red-500 mt-1">{errors.password}</p>
                 )}

@@ -27,25 +27,30 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AccountSessions accountSessions;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final LaylaTrip.account.OtpService otp;
     private final String dummyPasswordHash;
 
     public AuthService(
             UserRepository userRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService, AccountSessions accountSessions) {
+            JwtService jwtService, AccountSessions accountSessions,
+            org.springframework.jdbc.core.JdbcTemplate jdbc, LaylaTrip.account.OtpService otp) {
 
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.accountSessions = accountSessions;
+        this.jdbc = jdbc;
+        this.otp = otp;
         this.dummyPasswordHash =
                 passwordEncoder.encode("unused-login-placeholder");
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request, boolean legacyResponse) {
+    public AuthResponse register(RegisterRequest request, boolean legacyResponse, String ip) {
 
         String email = request.email()
                 .trim()
@@ -89,6 +94,9 @@ public class AuthService {
             throw ex;
         }
 
+        if (!legacyResponse) {
+            otp.issue(user.getId(), LaylaTrip.account.OtpService.Purpose.ACTIVATE, email, "en", ip);
+        }
         return legacyResponse ? buildResponse(user, accountSessions.open(user.getId())) : null;
     }
 
@@ -129,6 +137,64 @@ public class AuthService {
         return userRepository.findById(session.user()).map(user -> buildResponse(user, session)).orElse(null);
     }
 
+    /**
+     * Google sign-in after ID-token validation (email_verified=true enforced
+     * by GoogleOAuthService). Linked identity logs in; a verified Google
+     * email matching an existing account links to it (activating a
+     * pending/unverified account, since Google proved mailbox ownership);
+     * a brand-new email creates a verified ACTIVE account. Only a
+     * conflicting different Google subject already linked to that account
+     * is rejected.
+     */
+    @Transactional
+    public AuthResponse googleLogin(String subject, String rawEmail, String name) {
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+        var linked = jdbc.query(
+            "SELECT user_id FROM oauth_identities WHERE provider='google' AND subject=?",
+            (rs, i) -> rs.getLong(1), subject);
+        User user;
+        if (!linked.isEmpty()) {
+            user = userRepository.findById(linked.getFirst())
+                    .orElseThrow(InvalidCredentialsException::new);
+        } else if (userRepository.findByEmail(email).isPresent()) {
+            user = userRepository.findByEmail(email).get();
+            var existingSubjects = jdbc.query(
+                "SELECT subject FROM oauth_identities WHERE provider='google' AND user_id=?",
+                (rs, i) -> rs.getString(1), user.getId());
+            if (!existingSubjects.isEmpty() && !existingSubjects.contains(subject)) {
+                throw new EmailAlreadyExistsException();
+            }
+            // Google verified the mailbox: activate pending/unverified,
+            // never resurrect SUSPENDED/DEACTIVATED (checked below).
+            jdbc.update("UPDATE users SET email_verified_at=COALESCE(email_verified_at, now()), "
+                    + "account_state=CASE WHEN account_state IN ('PENDING','LEGACY') "
+                    + "THEN 'ACTIVE' ELSE account_state END WHERE id=?", user.getId());
+            if (existingSubjects.isEmpty()) {
+                jdbc.update("INSERT INTO oauth_identities(provider,subject,user_id) VALUES ('google',?,?)",
+                        subject, user.getId());
+            }
+        } else {
+            Role role = roleRepository.findByName("USER")
+                    .orElseThrow(() -> new IllegalStateException("Default role not found"));
+            user = new User();
+            user.setFullName(name == null || name.isBlank() ? email : name.trim());
+            user.setEmail(email);
+            // Unusable random password: Google-only account, no password login.
+            user.setPasswordHash(passwordEncoder.encode(
+                    java.util.UUID.randomUUID() + java.util.UUID.randomUUID().toString()));
+            user.setRoles(new HashSet<>(Set.of(role)));
+            user = userRepository.saveAndFlush(user);
+            jdbc.update("UPDATE users SET email_verified_at=now(), account_state='ACTIVE' WHERE id=?",
+                    user.getId());
+            jdbc.update("INSERT INTO oauth_identities(provider,subject,user_id) VALUES ('google',?,?)",
+                    subject, user.getId());
+        }
+        if (Set.of("DEACTIVATED", "SUSPENDED").contains(accountSessions.state(user.getId()))) {
+            throw new InvalidCredentialsException();
+        }
+        return buildResponse(user, accountSessions.open(user.getId()));
+    }
+
     private AuthResponse buildResponse(User user, AccountSessions.Session session) {
 
         Set<String> roles = user.getRoles()
@@ -142,7 +208,10 @@ public class AuthService {
                 user.getEmail(),
                 roles,
                 jwtService.generateToken(user, session.id()),
-                session.refreshToken()
+                session.refreshToken(),
+                Boolean.TRUE.equals(jdbc.queryForObject(
+                        "SELECT email_verified_at IS NOT NULL FROM users WHERE id=?",
+                        Boolean.class, user.getId()))
         );
     }
 }

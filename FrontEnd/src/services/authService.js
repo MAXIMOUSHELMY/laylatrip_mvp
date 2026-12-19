@@ -31,26 +31,42 @@ export const authService = {
   },
 
   resendOTP() {
-    return apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST);
+    return apiClient.post(ENDPOINTS.AUTH.VERIFY_REQUEST, {});
   },
 
+  requestPasswordReset(email) { return apiClient.post(ENDPOINTS.AUTH.PASSWORD_RESET_REQUEST, { email }); },
+  confirmPasswordReset(email, code, password) { return apiClient.post(ENDPOINTS.AUTH.PASSWORD_RESET_CONFIRM, { email, code, password }); },
   getProfile() {
     return apiClient.get(ENDPOINTS.USER.PROFILE);
   },
 
+  async getGoogleOAuthUrl() {
+    const redirectUri = `${window.location.origin}/oauth/callback?provider=google`;
+    const rand = () => {
+      const b = new Uint8Array(32);
+      window.crypto.getRandomValues(b);
+      return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    };
+    const verifier = rand(); const state = rand(); const nonce = rand();
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    sessionStorage.setItem('googleOAuth', JSON.stringify({ verifier, state, nonce }));
+    const params = new URLSearchParams({
+      client_id: process.env.REACT_APP_GOOGLE_CLIENT_ID,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid email profile',
+      prompt: 'select_account',
+      state, nonce,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+    });
+    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+  },
+
   getOAuthRedirectUrl(provider = 'google') {
     const redirectUri = `${window.location.origin}/oauth/callback?provider=${encodeURIComponent(provider)}`;
-    if (provider === 'google' && process.env.REACT_APP_GOOGLE_CLIENT_ID) {
-      const params = new URLSearchParams({
-        client_id: process.env.REACT_APP_GOOGLE_CLIENT_ID,
-        redirect_uri: redirectUri,
-        response_type: 'code',
-        scope: 'openid email profile',
-        access_type: 'offline',
-        prompt: 'select_account',
-      });
-      return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-    }
     const path = provider === 'apple' ? ENDPOINTS.AUTH.APPLE_OAUTH : ENDPOINTS.AUTH.GOOGLE_OAUTH;
     return `${API_BASE}${path}?redirect_uri=${encodeURIComponent(redirectUri)}`;
   },
@@ -68,12 +84,13 @@ export const authService = {
     }
   },
 
-  exchangeOAuthCode(provider, code) {
+  exchangeOAuthCode(provider, code, extra = {}) {
     const path =
       provider === 'apple' ? ENDPOINTS.AUTH.APPLE_CALLBACK : ENDPOINTS.AUTH.GOOGLE_CALLBACK;
     return apiClient.post(path, {
       code,
       redirectUri: `${window.location.origin}/oauth/callback?provider=${encodeURIComponent(provider)}`,
+      ...extra,
     });
   },
 

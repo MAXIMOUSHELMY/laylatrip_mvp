@@ -1,0 +1,193 @@
+diff --git a/BackEnd/src/main/java/LaylaTrip/account/OtpService.java b/BackEnd/src/main/java/LaylaTrip/account/OtpService.java
+index e858910..048323e 100644
+--- a/BackEnd/src/main/java/LaylaTrip/account/OtpService.java
++++ b/BackEnd/src/main/java/LaylaTrip/account/OtpService.java
+@@ -16,8 +16,9 @@ import java.util.*;
+ import static LaylaTrip.notification.EmailOutbox.timestamp;
+ 
+ @Service
+-class OtpService {
+-    enum Purpose { ACTIVATE, RESET, EMAIL_CHANGE }
++public class OtpService {
++    public static final long EXPIRY_SECONDS = 600;
++    public enum Purpose { ACTIVATE, RESET, EMAIL_CHANGE }
+     private final JdbcTemplate jdbc;
+     private final Clock clock;
+     private final SecretKeySpec key;
+@@ -34,7 +35,7 @@ class OtpService {
+         key = bytes.length == 0 ? null : new SecretKeySpec(bytes, "HmacSHA256");
+     }
+ 
+-    void issue(Long user, Purpose purpose, String recipient, String locale, String address) {
++    public void issue(Long user, Purpose purpose, String recipient, String locale, String address) {
+         issue(user, purpose, recipient, locale, address, null);
+     }
+ 
+@@ -63,9 +64,9 @@ class OtpService {
+                 INSERT INTO otp_challenges(id,user_id,purpose,recipient,digest,created_at,expires_at)
+                 VALUES (?,?,?,?,?,?,?)
+                 """, id, user, purpose.name(), recipient, digest(binding(id, user, purpose, recipient, code)),
+-                timestamp(now), timestamp(now.plusSeconds(60)));
++                timestamp(now), timestamp(now.plusSeconds(EXPIRY_SECONDS)));
+         String template = switch (purpose) { case ACTIVATE -> "VERIFY"; case RESET -> "RESET"; case EMAIL_CHANGE -> "OTP"; };
+-        outbox.enqueue("otp:" + id, template, recipient, locale, code, now.plusSeconds(60), id);
++        outbox.enqueue("otp:" + id, template, recipient, locale, code, now.plusSeconds(EXPIRY_SECONDS), id);
+     }
+ 
+     private boolean allow(String dimension, long window, int limit) {
+diff --git a/BackEnd/src/main/java/LaylaTrip/auth/controller/AuthController.java b/BackEnd/src/main/java/LaylaTrip/auth/controller/AuthController.java
+index ef1f3ca..54e4943 100644
+--- a/BackEnd/src/main/java/LaylaTrip/auth/controller/AuthController.java
++++ b/BackEnd/src/main/java/LaylaTrip/auth/controller/AuthController.java
+@@ -29,12 +29,12 @@ public class AuthController {
+     }
+ 
+     @PostMapping("/register")
+-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
++    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request, jakarta.servlet.http.HttpServletRequest http) {
+         if (legacyRegistration) {
+-            return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request, true));
++            return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request, true, http.getRemoteAddr()));
+         }
+         try {
+-            authService.register(request, false);
++            authService.register(request, false, http.getRemoteAddr());
+         } catch (LaylaTrip.exception.EmailAlreadyExistsException ignored) {
+             // The public response is indistinguishable from a newly accepted request.
+         }
+diff --git a/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java b/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
+index b294437..122ec59 100644
+--- a/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
++++ b/BackEnd/src/main/java/LaylaTrip/auth/service/AuthService.java
+@@ -28,6 +28,7 @@ public class AuthService {
+     private final JwtService jwtService;
+     private final AccountSessions accountSessions;
+     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
++    private final LaylaTrip.account.OtpService otp;
+     private final String dummyPasswordHash;
+ 
+     public AuthService(
+@@ -35,7 +36,7 @@ public class AuthService {
+             RoleRepository roleRepository,
+             PasswordEncoder passwordEncoder,
+             JwtService jwtService, AccountSessions accountSessions,
+-            org.springframework.jdbc.core.JdbcTemplate jdbc) {
++            org.springframework.jdbc.core.JdbcTemplate jdbc, LaylaTrip.account.OtpService otp) {
+ 
+         this.userRepository = userRepository;
+         this.roleRepository = roleRepository;
+@@ -43,12 +44,13 @@ public class AuthService {
+         this.jwtService = jwtService;
+         this.accountSessions = accountSessions;
+         this.jdbc = jdbc;
++        this.otp = otp;
+         this.dummyPasswordHash =
+                 passwordEncoder.encode("unused-login-placeholder");
+     }
+ 
+     @Transactional
+-    public AuthResponse register(RegisterRequest request, boolean legacyResponse) {
++    public AuthResponse register(RegisterRequest request, boolean legacyResponse, String ip) {
+ 
+         String email = request.email()
+                 .trim()
+@@ -92,6 +94,9 @@ public class AuthService {
+             throw ex;
+         }
+ 
++        if (!legacyResponse) {
++            otp.issue(user.getId(), LaylaTrip.account.OtpService.Purpose.ACTIVATE, email, "en", ip);
++        }
+         return legacyResponse ? buildResponse(user, accountSessions.open(user.getId())) : null;
+     }
+ 
+diff --git a/BackEnd/src/main/java/LaylaTrip/notification/EmailConfiguration.java b/BackEnd/src/main/java/LaylaTrip/notification/EmailConfiguration.java
+index 264dd06..347e30b 100644
+--- a/BackEnd/src/main/java/LaylaTrip/notification/EmailConfiguration.java
++++ b/BackEnd/src/main/java/LaylaTrip/notification/EmailConfiguration.java
+@@ -76,9 +76,9 @@ class EmailConfiguration {
+                 .header("Content-Type", "application/json")
+                 .header("Idempotency-Key", id.toString())
+                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+-            var response = client.send(request, HttpResponse.BodyHandlers.discarding());
++            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+             if (response.statusCode() < 200 || response.statusCode() >= 300) {
+-                throw new IllegalStateException("Resend delivery failed with status " + response.statusCode());
++                throw new IllegalStateException("Resend delivery failed with status " + response.statusCode() + ": " + response.body().substring(0, Math.min(300, response.body().length())));
+             }
+         };
+     }
+diff --git a/BackEnd/src/main/java/LaylaTrip/notification/EmailOutbox.java b/BackEnd/src/main/java/LaylaTrip/notification/EmailOutbox.java
+index 27e72bf..96db90e 100644
+--- a/BackEnd/src/main/java/LaylaTrip/notification/EmailOutbox.java
++++ b/BackEnd/src/main/java/LaylaTrip/notification/EmailOutbox.java
+@@ -18,6 +18,7 @@ import java.util.*;
+ 
+ @Service
+ public class EmailOutbox {
++    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EmailOutbox.class);
+     private static final byte[] EMPTY = new byte[0];
+     private final JdbcTemplate jdbc;
+     private final Clock clock;
+@@ -52,6 +53,7 @@ public class EmailOutbox {
+                 INSERT INTO email_outbox(id,dedupe_key,payload,template,available_at,created_at,expires_at,otp_id)
+                 VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING
+                 """, id, dedupe, payload, template, timestamp(clock.instant()), timestamp(clock.instant()), timestamp(expires), otp);
++        log.info("email enqueued id={} template={}", id, template);
+     }
+ 
+     @Scheduled(fixedDelayString = "${app.email.poll-ms:2000}")
+@@ -68,16 +70,17 @@ public class EmailOutbox {
+                      OR EXISTS(SELECT 1 FROM bookings b WHERE b.id=e.business_booking_id AND b.status<>'CONFIRMED'))
+                     ORDER BY e.available_at,e.id LIMIT 200 FOR UPDATE OF e SKIP LOCKED)
+                 """, EMPTY, timestamp(now));
++        for (int batch = 0; batch < 20; batch++) {
+         UUID lease = UUID.randomUUID();
+         var queue = jdbc.query("""
+                 UPDATE email_outbox SET state='SENDING', attempts=attempts+1, available_at=?,lease_id=?
+                 WHERE id=(SELECT id FROM email_outbox WHERE state IN ('PENDING','SENDING') AND available_at<=?
+-                    AND (expires_at IS NULL OR expires_at>?) ORDER BY available_at LIMIT 1 FOR UPDATE SKIP LOCKED)
++                    AND (expires_at IS NULL OR expires_at>?) ORDER BY (template IN ('VERIFY','RESET','OTP')) DESC, available_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+                 RETURNING id,template,payload,attempts,lease_id
+                 """, (rs, row) -> new Delivery(rs.getObject(1, UUID.class), rs.getString(2), rs.getBytes(3),
+                 rs.getInt(4), rs.getObject(5, UUID.class)), timestamp(now.plusSeconds(120)), lease,
+                 timestamp(now), timestamp(now));
+-        if (queue.isEmpty()) return;
++        if (queue.isEmpty()) break;
+         Delivery item = queue.getFirst();
+         try {
+             boolean open = Boolean.TRUE.equals(jdbc.queryForObject("""
+@@ -88,15 +91,20 @@ public class EmailOutbox {
+                             WHERE c.id=e.checkout_id AND (c.state<>'OPEN' OR NOT u.checkout_reminders))
+                         AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.id=e.business_booking_id AND b.status<>'CONFIRMED'))
+                     """, Boolean.class, item.id(), item.lease(), timestamp(clock.instant())));
+-            if (!open) return;
++            if (!open) continue;
+             var payload = json.readValue(crypt(item.id(), item.encrypted(), false), Payload.class);
+             var email = EmailTemplates.render(item.template(), payload.language(), payload.detail());
+             sender.getObject().send(payload.recipient(), email.subject(), email.html(), item.id().toString());
++            log.info("email sent id={} template={} attempts={}", item.id(), item.template(), item.attempts());
+             finish(item, "SENT", EMPTY);
+         } catch (Exception failure) {
++            log.warn("email delivery failed id={} template={} attempts={} error={}: {}",
++                    item.id(), item.template(), item.attempts(),
++                    failure.getClass().getSimpleName(), failure.getMessage());
+             finish(item, item.attempts() >= 5 ? "FAILED" : "PENDING",
+                     item.attempts() >= 5 ? EMPTY : item.encrypted());
+         }
++        }
+     }
+ 
+     private void finish(Delivery item, String state, byte[] payload) {
+diff --git a/BackEnd/src/test/java/LaylaTrip/account/OtpFormatTests.java b/BackEnd/src/test/java/LaylaTrip/account/OtpFormatTests.java
+index 73a4d18..8cecf8a 100644
+--- a/BackEnd/src/test/java/LaylaTrip/account/OtpFormatTests.java
++++ b/BackEnd/src/test/java/LaylaTrip/account/OtpFormatTests.java
+@@ -10,4 +10,7 @@ class OtpFormatTests {
+         assertEquals("0123456", OtpService.formatCode(123456));
+         assertEquals("9999999", OtpService.formatCode(9999999));
+     }
++    @Test void otpLivesLongEnoughForEmailDelivery() {
++        org.junit.jupiter.api.Assertions.assertTrue(OtpService.EXPIRY_SECONDS >= 600);
++    }
+ }

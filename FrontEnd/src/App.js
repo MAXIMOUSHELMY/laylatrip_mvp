@@ -13,6 +13,7 @@ import InfoPage from './pages/InfoPage';
 import SignInPage from './pages/SignInPage';
 import RegisterPage from './pages/RegisterPage';
 import VerifyOTPPage from './pages/VerifyOTPPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import OAuthCallbackPage from './pages/OAuthCallbackPage';
 import ChatbotWidget from './components/common/ChatbotWidget';
 
@@ -32,6 +33,8 @@ function App() {
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/signin" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ForgotPasswordPage />} />
         <Route path="/verify-otp" element={<VerifyOTPPage />} />
         <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
 
