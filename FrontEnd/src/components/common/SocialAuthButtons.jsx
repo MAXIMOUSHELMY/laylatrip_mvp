@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { authService } from '../../services/authService';
 
 /**
  * Social authentication buttons for Google and Apple.
- * Connects to Google OAuth / backend OAuth endpoints when configured, and
- * provides a clean frontend preview modal when the backend is not yet hosted.
+ * Connects to Google OAuth / backend OAuth endpoints when configured.
  */
 export const SocialAuthButtons = ({ onGoogleClick, onAppleClick }) => {
   const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
   const lang = (i18n.language || 'en').split('-')[0].toLowerCase();
   const isAr = lang === 'ar';
   const isHi = lang === 'hi';
